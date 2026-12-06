@@ -1,11 +1,54 @@
 rules_version = '2';
 
-// Deny by default. Clients get scoped READS only, added per query in docs/DATA_MODEL.md §3
-// with Emulator tests. All domain writes go through the Express backend (Admin SDK).
+// Deny by default. Clients get scoped READS only (docs/DATA_MODEL.md §3), each covered by
+// an Emulator test in backend/tests/emulator/rules.test.ts. All domain writes go through the
+// Express backend (Admin SDK), so no client write is ever allowed.
+//
+// Rules are not filters: a list query must constrain the fields these rules check, e.g. the
+// Aslab membership queries always filter on courseId.
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /{document=**} {
-      allow read, write: if false;
+
+    function signedIn() {
+      return request.auth != null;
     }
+
+    // Active Aslab scope for a course (course_managers/{courseId}_{uid}, seeded by operator).
+    function managesCourse(courseId) {
+      let path = /databases/$(database)/documents/course_managers/$(courseId + '_' + request.auth.uid);
+      return signedIn() && exists(path) && get(path).data.active == true;
+    }
+
+    // Own profile only; no user directory.
+    match /users/{uid} {
+      allow get: if signedIn() && request.auth.uid == uid;
+    }
+
+    // Courses and labs hold no private data (ARCHITECTURE §2, A-011).
+    match /courses/{courseId} {
+      allow read: if signedIn();
+    }
+    match /labs/{labId} {
+      allow read: if signedIn();
+    }
+
+    // Scope documents: own scopes ("My scopes" query).
+    match /course_managers/{managerId} {
+      allow read: if signedIn() && resource.data.uid == request.auth.uid;
+    }
+
+    // Own membership, or the Aslab of that course. Asprak roster reads arrive with sessions.
+    match /student_memberships/{membershipId} {
+      allow read: if signedIn()
+        && (resource.data.uid == request.auth.uid || managesCourse(resource.data.courseId));
+    }
+
+    // Own assignment, or the Aslab of that course.
+    match /assistant_assignments/{assignmentId} {
+      allow read: if signedIn()
+        && (resource.data.uid == request.auth.uid || managesCourse(resource.data.courseId));
+    }
+
+    // nim_index, lab_code_index, audit_logs and everything else: no client access.
   }
 }
