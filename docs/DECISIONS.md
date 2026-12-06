@@ -30,6 +30,9 @@ Status meanings: APPROVED = user selected policy; REFINEMENT = proposed implemen
 | D-022 | APPROVED | Priority tiers added: P0 PDF-graded/demo, P1 safety/correctness, P2 refinements/optional, Blocked conditional. Build P0 → P1 → P2; `[P2]` sub-rules fall back to the simpler stated behaviour. | REQUIREMENTS, BR header |
 | D-023 | APPROVED | Semester session import gets its own CSV template (`kode_lab,pertemuan,tanggal,jam_mulai,jam_selesai,kelas`); SCH-003 downgraded to P2, single insert covers sessions until then. | BR-007, SCH-003 |
 | D-024 | APPROVED | Diagram corrections: attendance flow checks scheduled end; payment flow adds Unresolved state for creation timeout/unknown result; session flow shows backend open command. Source in BR-016. | BR-016, ATT-002, PAY-002 |
+| D-025 | APPROVED | NOT-003-AC03 (retryable failed push) deferred to P2. A-009 applies: push is sent after commit, failures are logged only, and the authoritative status is always visible in the app. | NOT-003, BR-013/014, A-009 |
+| D-026 | APPROVED | Stamp text is ink; the status colour appears only in the border, with a tint fill (HADIR: primary border on primaryTint; TERLAMBAT: ink border on highlightTint). Resolves DESIGN's conflict with "no coloured text on white". | DESIGN §4 Stamp |
+| D-027 | APPROVED | Render dropped (card verification failed). The Express backend runs locally and is exposed through an ngrok static HTTPS domain; the app sends `ngrok-skip-browser-warning: true`. The laptop must be running for demos and Duitku callbacks. Supersedes the Render references in D-009, BR-014, ARCHITECTURE and ARCHITECTURE_DECISIONS. | D-009, BR-014, ENV-001, V-005 |
 
 ## Verification and approval register
 

@@ -4,8 +4,9 @@
 **Date:** 2026-12-05  
 **Requirements baseline:** Phase 1 v1.0-rc.2, approved by project owner  
 **Release:** Academic Android demonstration, Sprint 1–4  
-**Deadline:** TBD (owner to fill in). P2 scheduling remains conditional on it.  
-**Team:** TBD (owner to fill in: solo or group; see §11).
+**Deadline:** Wednesday 9 December 2026. P2 is attempted only after P0 and its P1 safeguards pass.  
+**Team:** Solo developer working with AI coding assistants.  
+**Interface language:** Indonesian.
 
 ## 1. Product definition
 
@@ -135,6 +136,6 @@ Approve this PRD after confirming the product boundaries, priority rule and rele
 
 | Item | Needed before | Note |
 |---|---|---|
-| Submission deadline | Phase 6 planning | Decides how much P2 (QR first) is attempted |
-| Team and slice ownership | Phase 3 sign-off | If group: assign owners for auth/membership, sessions/attendance/GPS, leave/AI, fines/payment/backend, Aslab admin/import/dashboard. If solo: state it |
-| Interface language confirmation | Phase 4 | Default Indonesian |
+| Submission deadline | Resolved | Wednesday 9 December 2026 (exact submission time to be confirmed). P2 (QR first) only after P0/P1 pass |
+| Team and slice ownership | Resolved | Solo developer working with AI coding assistants; one owner for every slice |
+| Interface language confirmation | Resolved | Indonesian, with role terms Praktikan, Asprak, Aslab, izin, presensi |

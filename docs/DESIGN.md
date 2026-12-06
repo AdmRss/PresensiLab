@@ -78,7 +78,7 @@ Every status chip is `monoSm` uppercase text on a tint, 1.5 dp border, radius 6.
 | Attendance | not yet (session open) | BELUM | paperGrey / ink |
 | Attendance | absent (session closed) | TIDAK HADIR | surface / ink, dashed border |
 | Session | scheduled | TERJADWAL | paperGrey / ink |
-| Session | open | ● LIVE (Asprak, Aslab) / ● SESI DIBUKA (Praktikan) | accent solid / ink, rotated −6° |
+| Session | open | ● LIVE (Asprak, Aslab) / ● SESI DIBUKA (Praktikan); the label depends on the viewer's role (`sessionOpenLabel` in tokens.ts) | accent solid / ink, rotated −6° |
 | Session | open but past end | WAKTU HABIS | highlightTint / ink |
 | Session | closed | SELESAI | primaryTint / primary |
 | Leave | pending | MENUNGGU | paperGrey / ink |
@@ -115,7 +115,7 @@ Each component lives in `mobile/src/components/`. Reference screen in brackets.
 | **Button** | Variants: `primary` (primary fill, white label, ink border, 2 dp ink offset), `secondary` (surface, ink border), `destructive` (**ink fill, white label**; fix from Stitch, which used pink), `text` (primary label, underline). Height ≥ 48, radius 8, `labelLg`. Disabled: paperGrey fill, textSecondary label, no offset. Loading: label replaced with "Memproses…", still disabled. |
 | **IconButton** | 48×48, surface, ink border, radius 8. |
 | **TicketCard** | Surface, ink border, radius 10. Top section, perforation row (half-circle notch 12×24 dp on each side filled with background color + dashed ink line), bottom stub. Seat number ("P8") in displayLg primary at the right. [praktikan_beranda] |
-| **Stamp** | Rotated −8°, 3 dp border in status color, inner 1 dp dashed border, text headlineMd in status color, surface fill. Used only for recorded outcomes: HADIR, TERLAMBAT, IZIN DISETUJUI, LUNAS. [praktikan_presensi_tercatat] |
+| **Stamp** | Rotated −8°, 3 dp border in status color, inner 1 dp dashed border, text headlineMd in **ink**, fill = the status tint (D-026: HADIR primary border on primaryTint, TERLAMBAT ink border on highlightTint). Used only for recorded outcomes: HADIR, TERLAMBAT, IZIN DISETUJUI, LUNAS. [praktikan_presensi_tercatat] |
 | **ReceiptStrip** | Surface, ink border on top and sides, monoMd content, zigzag bottom edge via one SVG polyline (12 dp teeth). Used for fines, payment summaries, financial totals. [praktikan_beranda, aslab_dashboard] |
 | **MemoSlip** | Surface card with a small paper-clip icon at top-left and a 1.5 dp ink border; used for leave requests. Status shown with Stamp when decided, chip when pending. |
 | **StatBlock** | Tint fill + halftone texture, ink border, radius 8. Label labelMd, value monoLg. Grid of 4 (Asprak) or 2×2 (Aslab). [asprak_rekap_sesi_live] |

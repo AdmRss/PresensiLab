@@ -49,6 +49,8 @@ export async function apiCommand<T>(
       headers: {
         Authorization: `Bearer ${token}`,
         'Content-Type': 'application/json',
+        // The backend is exposed through an ngrok static domain (D-027); skip its browser interstitial.
+        'ngrok-skip-browser-warning': 'true',
       },
       body: JSON.stringify(body ?? {}),
       signal: controller.signal,

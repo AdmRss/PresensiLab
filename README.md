@@ -5,7 +5,7 @@ Android app for practicum lab attendance, leave and fines (Praktikan, Asprak, As
 | Part | Stack |
 |---|---|
 | `mobile/` | Expo SDK 58 (React Native 0.88), Expo Router, TypeScript, Firebase JS SDK (Auth + Firestore reads), expo-notifications, expo-location, MapLibre |
-| `backend/` | Node 24, Express 5, TypeScript, Firebase Admin SDK. Deployed on Render |
+| `backend/` | Node 24, Express 5, TypeScript, Firebase Admin SDK. Runs locally, exposed over HTTPS through an ngrok static domain (D-027) |
 | root | `firebase.json` (Emulator Suite), `firestore.rules` (deny by default), `firestore.indexes.json` |
 
 ## Setup
@@ -31,6 +31,19 @@ cd backend && npm run dev
 cd mobile && npm run android
 cd mobile && npm start
 ```
+
+## Public HTTPS (ngrok)
+
+The backend is not hosted; for a physical device and Duitku callbacks it is exposed through an ngrok static domain (D-027):
+
+```sh
+# once: install ngrok, run `ngrok config add-authtoken <token>`, claim the free static domain in the ngrok dashboard
+cd backend && npm run dev
+ngrok http --url=<your-static-domain>.ngrok-free.app 3000
+# mobile/.env: EXPO_PUBLIC_API_BASE_URL=https://<your-static-domain>.ngrok-free.app
+```
+
+The app sends `ngrok-skip-browser-warning: true` so ngrok does not answer with its browser interstitial.
 
 ## Checks
 

@@ -16,7 +16,7 @@ Because the deadline is four days away and the build is solo, this version appli
 
 ## 1. Architecture and constraints
 
-Feature-based modular monolith: Expo Android app, one Node/Express TypeScript service, Firebase Auth/Firestore/FCM on the Spark plan, MapLibre and Expo Location, Duitku Sandbox and the lecturer's AI API. Express runs on Render free tier; a local HTTPS tunnel is used for callbacks during development. No Cloud Functions, Firebase Storage, real payments, scheduled jobs, web admin or microservices. Server credentials are never bundled into the app. Manual GPS override is not built (blocked on V-001). AI integration is mandatory but blocked on V-002 until the contract arrives.
+Feature-based modular monolith: Expo Android app, one Node/Express TypeScript service, Firebase Auth/Firestore/FCM on the Spark plan, MapLibre and Expo Location, Duitku Sandbox and the lecturer's AI API. Express runs locally on the developer laptop and is exposed through an ngrok static HTTPS domain (D-027; Render was dropped). The same domain receives Duitku callbacks, so the laptop must be running for demos. No Cloud Functions, Firebase Storage, real payments, scheduled jobs, web admin or microservices. Server credentials are never bundled into the app. Manual GPS override is not built (blocked on V-001). AI integration is mandatory but blocked on V-002 until the contract arrives.
 
 ```mermaid
 flowchart LR
@@ -146,11 +146,11 @@ The Aslab dashboard queries managed labs, sessions and fines with date bounds an
 
 | Day | Work |
 |---|---|
-| Sat 5 Dec | Repo, Expo dev build, Firebase project, Rules deny-all, Express `/healthz` on Render. Duitku sandbox account. Spike 0 (FCM token) and Spike 1 (Duitku callback reaches Render). Send lecturer questions. |
+| Sat 5 Dec | Repo, Expo dev build, Firebase project, Rules deny-all, Express `/healthz` reachable through the ngrok static domain (D-027). Duitku sandbox account. Spike 0 (FCM token) and Spike 1 (Duitku callback reaches Render). Send lecturer questions. |
 | Sun 6 Dec | Auth + profile init + NIM index, seed script (course, Aslab), labs CRUD with radius/grace/fine, Asprak assignment, sessions CRUD, open/close/reopen, check-in transaction with GPS, lateness and fine. Praktikan schedule and attendance screens. |
 | Mon 7 Dec | Map screen. Leave + AI adapter + Asprak decision. Duitku checkout, callback, "Cek status", fines and payment history screens. FCM for all required events. |
 | Tue 8 Dec | Three CSV imports with templates, review list, re-check accounts, partial commit. Praktikan transfer. Aslab dashboard with filters. Theme and UI polish pass. |
-| Wed 9 Dec | Run every demo chain on a real device, fix defects, build APK, wake Render, rehearse. |
+| Wed 9 Dec | Run every demo chain on a real device, fix defects, build APK, start the backend and ngrok, check `/healthz` over HTTPS, rehearse. |
 
 Phase 4 (UX/UI) is reduced to one theme file plus the Tuesday polish pass. If the plan slips, cut in this order: reopen (SES-002), Aslab attendance drill-down (ATT-005), dashboard detail beyond the PDF minimum. Never cut a P0 requirement silently; record it as incomplete.
 

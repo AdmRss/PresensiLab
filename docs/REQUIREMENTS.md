@@ -6,7 +6,7 @@
 
 ## Authority and interpretation
 
-- Primary: `Pertemuan 9 Sprint 4 Lab B2 D1(1).pdf` (11 pages). S1 = p1; S2 = pp2–3; S3 = pp4–7; S4 = pp8–11. Section numbers refer to the PDF's numbered requirements.
+- Primary: `Pertemuan 9 Sprint 4 Lab B2 D1.pdf` (11 pages). S1 = p1; S2 = pp2–3; S3 = pp4–7; S4 = pp8–11. Section numbers refer to the PDF's numbered requirements.
 - Secondary: `Pasted text(9).txt` and the user's subsequent Phase 1 decisions (2026-12-05). Approved decisions supersede older draft policies; the PDF remains authoritative for assessment.
 - Mandatory = PDF requirement; project policy/constraint = approved or explicitly identified refinement; optional-selected = QR; conditional = manual GPS override awaiting lecturer approval. Mixed rows combine a source requirement with a documented policy, not an additional instructor demand.
 - Sprint 1 dummy data is historical: the final integrated application uses Firebase. Preserve modal/bottom sheet, Flexbox and interaction requirements.

@@ -99,4 +99,13 @@ export const statusChips = {
     conflict_other_lab: { label: 'DI LAB LAIN', bg: colors.accentTint, border: colors.accent, text: colors.ink },
     waiting_registration: { label: 'MENUNGGU REGISTRASI', bg: colors.paperGrey, border: colors.ink, text: colors.ink },
   },
+  location: {
+    valid: { label: 'LOKASI VALID', bg: colors.primaryTint, border: colors.primary, text: colors.ink },
+    outside: { label: '✕ DI LUAR RADIUS', bg: colors.accent, border: colors.ink, text: colors.ink, solid: true },
+    inaccurate: { label: '✕ AKURASI RENDAH', bg: colors.accent, border: colors.ink, text: colors.ink, solid: true },
+    mocked: { label: '✕ GPS PALSU', bg: colors.accent, border: colors.ink, text: colors.ink, solid: true },
+  },
 } satisfies Record<string, Record<string, Chip>>;
+
+// The open-session chip label depends on the viewer (DESIGN §3): Praktikan vs Asprak/Aslab.
+export const sessionOpenLabel = { praktikan: '● SESI DIBUKA', staff: '● LIVE' } as const;

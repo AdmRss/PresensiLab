@@ -6,6 +6,7 @@ Android-only Expo app (`mobile/`) and Express + Firebase Admin API (`backend/`).
 - Read the specs in `docs/` before changing behaviour: REQUIREMENTS, BUSINESS_RULES, ACCEPTANCE_CRITERIA, DECISIONS, PRD, ARCHITECTURE, ARCHITECTURE_DECISIONS, DATA_MODEL, API_CONTRACTS, DESIGN. Do not change approved business rules. If the specs conflict with each other, raise the conflict; do not resolve it silently.
 - Read `docs/DESIGN.md` before building any UI. `docs/design/stitch/` is a visual reference only: never copy its HTML/Tailwind code. Where Stitch and DESIGN.md disagree, DESIGN.md wins.
 - Never modify `docs/` specs, Stitch files or `docs/sources/` (lecturer PDF).
+- docs/ may only be changed when the owner explicitly instructs it.
 - `mobile/src/theme/tokens.ts` is the single theme file. Don't add colors there without updating DESIGN.md.
 - `mobile/AGENTS.md` has the Expo-specific workflow. Use the SDK 58 versioned docs; do not trust memory for Expo APIs.
 
