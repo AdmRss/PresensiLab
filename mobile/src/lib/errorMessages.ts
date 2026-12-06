@@ -53,6 +53,18 @@ const messages: Record<string, string> = {
   LOCATION_MOCKED: 'Lokasi terdeteksi palsu (mock). Matikan aplikasi lokasi palsu.',
   OUTSIDE_RADIUS: 'Kamu berada di luar radius lab.',
   INVALID_COORDINATES: 'Koordinat lokasi tidak valid. Perbarui lokasi.',
+  // Leave
+  LEAVE_CUTOFF: 'Izin hanya bisa diajukan sebelum jadwal sesi dimulai.',
+  LEAVE_ALREADY_EXISTS: 'Kamu sudah pernah mengajukan izin untuk sesi ini. Izin tidak bisa diajukan ulang.',
+  ATTENDANCE_EXISTS: 'Presensi untuk sesi ini sudah tercatat.',
+  LEAVE_NOT_PENDING: 'Izin ini sudah diputuskan atau dibatalkan.',
+  AI_NOT_RETRYABLE: 'Analisis AI masih berjalan atau sudah selesai.',
+  // Payments
+  FINE_ALREADY_PAID: 'Denda ini sudah lunas.',
+  PAYMENT_IN_PROGRESS: 'Pembayaran sebelumnya masih disiapkan. Tunggu sebentar lalu ketuk Cek status.',
+  PAYMENT_PROVIDER_ERROR: 'Duitku menolak pembuatan pembayaran. Coba lagi nanti.',
+  PAYMENT_UNAVAILABLE: 'Layanan pembayaran sedang tidak tersedia. Coba lagi nanti.',
+  EMAIL_REQUIRED: 'Akunmu tidak punya email, jadi pembayaran tidak bisa dibuat.',
   // Firebase Auth
   'auth/email-already-in-use': 'Email sudah terdaftar. Silakan masuk.',
   'auth/invalid-email': 'Format email tidak valid.',
