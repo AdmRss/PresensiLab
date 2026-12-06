@@ -11,6 +11,7 @@ Android-only Expo app (`mobile/`) and Express + Firebase Admin API (`backend/`).
 - `mobile/AGENTS.md` has the Expo-specific workflow. Use the SDK 58 versioned docs; do not trust memory for Expo APIs.
 
 ## Hard rules
+- **E2E uses only the emulators and your own Metro/backend ports.** Never reload or drive the owner's dev client and never call the real Firebase project. If unavoidable, stop and ask the owner.
 - **No Cloud Functions and no Firebase Storage.** Firebase Spark: Auth, Firestore, FCM only.
 - **No client-side domain writes.** The app writes nothing to Firestore. It uses Firebase Auth directly (sign up, sign in, sign out) and does scoped reads and listeners. Every mutation (including profile init and device tokens) is an Express command with `Authorization: Bearer <ID token>`.
 - **Never trust the client's role, amount, time or actor id.** The backend derives the UID from the verified token and re-reads scope documents inside the transaction. Server time decides lateness.
