@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { FieldValue } from 'firebase-admin/firestore';
 
 import { createApp } from '../../src/app';
+import type { AppDeps } from '../../src/lib/deps';
 import { loadConfig } from '../../src/lib/config';
 import { getAdmin } from '../../src/lib/firebaseAdmin';
 
@@ -20,9 +21,20 @@ export function adminForTests() {
   return getAdmin(loadConfig({ ...process.env, FIREBASE_PROJECT_ID: PROJECT_ID, NODE_ENV: 'test' }));
 }
 
-export function appForTests() {
+export function appForTests(overrides: Partial<AppDeps> = {}) {
   const admin = adminForTests();
-  return createApp({ db: () => admin.db, auth: () => admin.auth });
+  return createApp({ db: () => admin.db, auth: () => admin.auth, ...overrides });
+}
+
+// A clock the test moves explicitly (server time decides lateness and freshness).
+export function testClock(start: Date) {
+  let current = new Date(start);
+  return {
+    now: () => new Date(current),
+    set: (at: Date) => {
+      current = new Date(at);
+    },
+  };
 }
 
 export const uniq = (prefix: string) => `${prefix}${randomUUID().replace(/-/g, '').slice(0, 10)}`.toUpperCase();

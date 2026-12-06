@@ -1,7 +1,13 @@
 import { FieldValue, type DocumentReference, type Firestore, type Transaction } from 'firebase-admin/firestore';
 
 // Append-only audit log (A-015). Backend only; clients can never read or write it.
-export type AuditAction = 'student.insert' | 'assistant.assign' | 'membership.transfer' | 'lab.archive';
+export type AuditAction =
+  | 'student.insert'
+  | 'assistant.assign'
+  | 'membership.transfer'
+  | 'lab.archive'
+  | 'session.archive'
+  | 'session.reopen';
 
 export type AuditEntry = {
   actorUid: string;
