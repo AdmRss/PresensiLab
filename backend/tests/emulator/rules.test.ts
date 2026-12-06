@@ -42,6 +42,16 @@ beforeAll(async () => {
     await setDoc(doc(db, 'nim_index/001'), { uid: 'praktikan' });
     await setDoc(doc(db, 'lab_code_index/B2'), { labId: 'lab1' });
     await setDoc(doc(db, 'audit_logs/a1'), { action: 'assistant.assign' });
+    // Sessions slice: Asprak 'asprak' runs lab1; 'asprak2' runs lab2 (same course).
+    await setDoc(doc(db, 'labs/lab2'), { courseId: C1, code: 'C3', name: 'Lab C3', archived: false });
+    await setDoc(doc(db, 'assistant_assignments/lab2_asprak2'), { courseId: C1, labId: 'lab2', uid: 'asprak2', active: true, name: 'Dodi', nim: '004' });
+    await setDoc(doc(db, 'assistant_assignments/lab1_formerasprak'), { courseId: C1, labId: 'lab1', uid: 'formerasprak', active: false, name: 'Eko', nim: '005' });
+    await setDoc(doc(db, 'sessions/s1'), { courseId: C1, labId: 'lab1', title: 'P1', status: 'open', archived: false, localDate: '2030-03-04' });
+    const record = (uid: string, extra: Record<string, unknown> = {}) => ({ sessionId: 's1', courseId: C1, labId: 'lab1', uid, ...extra });
+    await setDoc(doc(db, 'attendance/s1_praktikan'), record('praktikan', { status: 'on_time' }));
+    await setDoc(doc(db, 'attendance/s1_other'), record('other', { status: 'late', fineId: 's1_other' }));
+    await setDoc(doc(db, 'fines/s1_other'), record('other', { amountIdr: 5000, status: 'unpaid', attendanceId: 's1_other' }));
+    await setDoc(doc(db, 'leave_requests/s1_praktikan'), record('praktikan', { status: 'withdrawn', reason: 'Sakit' }));
   });
 });
 
@@ -98,8 +108,67 @@ describe.each(['student_memberships', 'assistant_assignments'])('%s', (coll) => 
     assertFails(setDoc(doc(as('aslab'), `${coll}/${C1}_new`), { courseId: C1, labId: 'lab1', uid: 'new', active: true })));
 });
 
+describe('sessions', () => {
+  it('any signed-in user can list a lab\'s sessions', () =>
+    assertSucceeds(getDocs(query(collection(as('other'), 'sessions'), where('labId', '==', 'lab1'), where('archived', '==', false)))));
+  it('anonymous cannot read sessions', () => assertFails(getDoc(doc(anon(), 'sessions/s1'))));
+  it('nobody can open a session by writing it, not even its Asprak', () =>
+    assertFails(setDoc(doc(as('asprak'), 'sessions/s1'), { status: 'closed' }, { merge: true })));
+});
+
+describe('student_memberships (Asprak roster)', () => {
+  const roster = (uid: string, labId: string) =>
+    getDocs(query(collection(as(uid), 'student_memberships'), where('labId', '==', labId), where('active', '==', true)));
+  it('the Asprak of the lab can list its members', () => assertSucceeds(roster('asprak', 'lab1')));
+  it('an Asprak of another lab cannot', () => assertFails(roster('asprak2', 'lab1')));
+  it('a revoked Asprak cannot', () => assertFails(roster('formerasprak', 'lab1')));
+});
+
+describe('attendance', () => {
+  const bySession = (uid: string, labId: string) =>
+    getDocs(query(collection(as(uid), 'attendance'), where('sessionId', '==', 's1'), where('labId', '==', labId)));
+  it('a Praktikan can list own attendance', () =>
+    assertSucceeds(getDocs(query(collection(as('praktikan'), 'attendance'), where('uid', '==', 'praktikan')))));
+  it("cannot list another Praktikan's attendance", () =>
+    assertFails(getDocs(query(collection(as('praktikan'), 'attendance'), where('uid', '==', 'other')))));
+  it('can get own record by ID, even before it exists', async () => {
+    await assertSucceeds(getDoc(doc(as('praktikan'), 'attendance/s1_praktikan')));
+    await assertSucceeds(getDoc(doc(as('praktikan'), 'attendance/s9_praktikan')));
+  });
+  it("cannot get another Praktikan's record by ID", () => assertFails(getDoc(doc(as('praktikan'), 'attendance/s1_other'))));
+  it('the Asprak of the lab can list the session roster', () => assertSucceeds(bySession('asprak', 'lab1')));
+  it('an Asprak of another lab cannot', () => assertFails(bySession('asprak2', 'lab1')));
+  it('an Asprak query without a labId filter is denied (rules are not filters)', () =>
+    assertFails(getDocs(query(collection(as('asprak'), 'attendance'), where('sessionId', '==', 's1')))));
+  it('the Aslab of the course can list it read-only (ATT-005)', () =>
+    assertSucceeds(getDocs(query(collection(as('aslab'), 'attendance'), where('courseId', '==', C1), where('sessionId', '==', 's1')))));
+  it('an Aslab of another course cannot', () =>
+    assertFails(getDocs(query(collection(as('aslab2'), 'attendance'), where('courseId', '==', C1), where('sessionId', '==', 's1')))));
+  it('nobody can write attendance directly (ATT-002-AC04)', async () => {
+    await assertFails(setDoc(doc(as('praktikan'), 'attendance/s1_praktikan'), { status: 'late' }, { merge: true }));
+    await assertFails(setDoc(doc(as('other'), 'attendance/s2_other'), { sessionId: 's2', uid: 'other', status: 'on_time' }));
+    await assertFails(setDoc(doc(as('aslab'), 'attendance/s1_other'), { status: 'on_time' }, { merge: true }));
+  });
+});
+
+describe('fines', () => {
+  it('the owner can list and get own fines', async () => {
+    await assertSucceeds(getDocs(query(collection(as('other'), 'fines'), where('uid', '==', 'other'))));
+    await assertSucceeds(getDoc(doc(as('other'), 'fines/s1_other')));
+  });
+  it('another Praktikan cannot (FIN-002-AC02)', async () => {
+    await assertFails(getDoc(doc(as('praktikan'), 'fines/s1_other')));
+    await assertFails(getDocs(query(collection(as('praktikan'), 'fines'), where('uid', '==', 'other'))));
+  });
+  it('the Asprak cannot read fines', () => assertFails(getDoc(doc(as('asprak'), 'fines/s1_other'))));
+  it('the Aslab of the course can list them', () =>
+    assertSucceeds(getDocs(query(collection(as('aslab'), 'fines'), where('courseId', '==', C1)))));
+  it('the owner cannot mark a fine paid', () =>
+    assertFails(setDoc(doc(as('other'), 'fines/s1_other'), { status: 'paid' }, { merge: true })));
+});
+
 describe('backend-only collections', () => {
-  it.each(['nim_index/001', 'lab_code_index/B2', 'audit_logs/a1'])('%s is not readable, even by an Aslab', (path) =>
+  it.each(['nim_index/001', 'lab_code_index/B2', 'audit_logs/a1', 'leave_requests/s1_praktikan'])('%s is not readable, even by an Aslab', (path) =>
     assertFails(getDoc(doc(as('aslab'), path))),
   );
 });

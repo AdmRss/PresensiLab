@@ -19,6 +19,19 @@ service cloud.firestore {
       return signedIn() && exists(path) && get(path).data.active == true;
     }
 
+    // Active Asprak scope for a lab (assistant_assignments/{labId}_{uid}, granted by the Aslab).
+    function assistsLab(labId) {
+      let path = /databases/$(database)/documents/assistant_assignments/$(labId + '_' + request.auth.uid);
+      return signedIn() && exists(path) && get(path).data.active == true;
+    }
+
+    // Per-student records use the deterministic ID {sessionId}_{uid} (no '_' in either part),
+    // so a student may GET their own record by ID even before it exists (e.g. listening for
+    // their attendance on the Presensi screen).
+    function isOwnRecordId(recordId) {
+      return signedIn() && recordId.matches('^[A-Za-z0-9]+_' + request.auth.uid + '$');
+    }
+
     // Own profile only; no user directory.
     match /users/{uid} {
       allow get: if signedIn() && request.auth.uid == uid;
@@ -37,10 +50,13 @@ service cloud.firestore {
       allow read: if signedIn() && resource.data.uid == request.auth.uid;
     }
 
-    // Own membership, or the Aslab of that course. Asprak roster reads arrive with sessions.
+    // Own membership, the Asprak of that lab (session roster), or the Aslab of that course.
+    // Asprak queries must filter on labId; Aslab queries on courseId (rules are not filters).
     match /student_memberships/{membershipId} {
       allow read: if signedIn()
-        && (resource.data.uid == request.auth.uid || managesCourse(resource.data.courseId));
+        && (resource.data.uid == request.auth.uid
+          || assistsLab(resource.data.labId)
+          || managesCourse(resource.data.courseId));
     }
 
     // Own assignment, or the Aslab of that course.
@@ -49,6 +65,29 @@ service cloud.firestore {
         && (resource.data.uid == request.auth.uid || managesCourse(resource.data.courseId));
     }
 
-    // nim_index, lab_code_index, audit_logs and everything else: no client access.
+    // Sessions hold no private data (ARCHITECTURE §2): schedules and the map read them.
+    match /sessions/{sessionId} {
+      allow read: if signedIn();
+    }
+
+    // ATT-004/005: own records, the Asprak of that lab, the Aslab of that course (read-only).
+    // Queries: owner "uid == me"; Asprak "sessionId == S && labId == L"; Aslab "courseId == C && ...".
+    match /attendance/{recordId} {
+      allow get: if isOwnRecordId(recordId);
+      allow read: if signedIn()
+        && (resource.data.uid == request.auth.uid
+          || assistsLab(resource.data.labId)
+          || managesCourse(resource.data.courseId));
+    }
+
+    // FIN-002: own fines and the Aslab of that course. Asprak do not read fines.
+    match /fines/{recordId} {
+      allow get: if isOwnRecordId(recordId);
+      allow read: if signedIn()
+        && (resource.data.uid == request.auth.uid || managesCourse(resource.data.courseId));
+    }
+
+    // nim_index, lab_code_index, audit_logs, leave_requests (until the leave slice) and
+    // everything else: no client access.
   }
 }
