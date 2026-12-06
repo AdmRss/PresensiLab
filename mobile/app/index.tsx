@@ -1,90 +1,37 @@
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Redirect } from 'expo-router';
 
-import { border, colors, offsetShadow, radius, spacing, statusChips, touchTarget, typography } from '@/theme/tokens';
+import { Button } from '@/components/Button';
+import { Screen } from '@/components/Screen';
+import { Banner, Skeleton } from '@/components/States';
+import { useAuth } from '@/features/auth/AuthProvider';
+import { useScope } from '@/features/scope/ScopeProvider';
 
-// Foundation screen: proves the fonts and tokens from docs/DESIGN.md load on device.
-// It is a placeholder, not a product feature, and is replaced by the role-aware shell.
+// Entry: sends the user to login, profile completion or their active role's tabs.
+export default function Index() {
+  const { status, signOut } = useAuth();
+  const scope = useScope();
 
-const sampleChips = [statusChips.attendance.on_time, statusChips.attendance.late, statusChips.attendance.excused];
-
-export default function FoundationScreen() {
-  return (
-    <SafeAreaView style={styles.screen}>
-      <ScrollView contentContainerStyle={styles.content}>
-        <Text style={[typography.monoSm, styles.secondary]}>SENIN · 7 DES 2026</Text>
-        <Text style={[typography.displayLg, styles.ink]}>PresensiLab</Text>
-        <Text style={[typography.bodyMd, styles.secondary]}>
-          Pemeriksaan tema: font dan token desain. Belum ada fitur di layar ini.
-        </Text>
-
-        <View style={styles.card}>
-          <Text style={[typography.headlineMd, styles.ink]}>Contoh kartu praktikum</Text>
-          <Text style={[typography.monoMd, styles.ink]}>08.00–10.00 WIB</Text>
-          <Text style={[typography.monoSm, styles.secondary]}>NIM 0012345678</Text>
-          <Text style={[typography.titleMd, styles.ink]}>Status presensi</Text>
-          <View style={styles.chipRow}>
-            {sampleChips.map((chip) => (
-              <View
-                key={chip.label}
-                style={[styles.chip, { backgroundColor: chip.bg, borderColor: chip.border }]}
-              >
-                <Text style={[typography.monoSm, { color: chip.text }]}>{chip.label}</Text>
-              </View>
-            ))}
-          </View>
-        </View>
-
-        <View style={styles.buttonWrap}>
-          <View style={styles.buttonOffset} />
-          <View style={styles.button}>
-            <Text style={[typography.labelLg, styles.onPrimary]}>Contoh tombol utama</Text>
-          </View>
-        </View>
-      </ScrollView>
-    </SafeAreaView>
-  );
+  if (status === 'signedOut' || status === 'registering') return <Redirect href="/login" />;
+  if (status === 'needsProfile') return <Redirect href="/complete-profile" />;
+  if (status === 'profileError') {
+    return (
+      <Screen>
+        <Banner
+          variant="error"
+          text="Profil tidak dapat dimuat. Periksa koneksi lalu buka ulang aplikasi."
+        />
+        <Button variant="secondary" label="Keluar" onPress={signOut} />
+      </Screen>
+    );
+  }
+  if (status === 'loading' || !scope.loaded) {
+    return (
+      <Screen>
+        <Skeleton rows={4} />
+      </Screen>
+    );
+  }
+  if (scope.activeRole === 'aslab') return <Redirect href="/aslab/dashboard" />;
+  if (scope.activeRole === 'asprak') return <Redirect href="/asprak/sesi" />;
+  return <Redirect href="/praktikan/beranda" />;
 }
-
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
-  content: { padding: spacing.page, gap: spacing.md },
-  ink: { color: colors.ink },
-  secondary: { color: colors.textSecondary },
-  onPrimary: { color: colors.onPrimary },
-  card: {
-    backgroundColor: colors.surface,
-    borderColor: colors.ink,
-    borderWidth: border.width,
-    borderRadius: radius.lg,
-    padding: spacing.lg,
-    gap: spacing.sm,
-  },
-  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  chip: {
-    borderWidth: border.width,
-    borderRadius: radius.sm,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.xs,
-  },
-  buttonWrap: { marginTop: spacing.sm, marginRight: offsetShadow.x, marginBottom: offsetShadow.y },
-  buttonOffset: {
-    position: 'absolute',
-    top: offsetShadow.y,
-    left: offsetShadow.x,
-    right: -offsetShadow.x,
-    bottom: -offsetShadow.y,
-    backgroundColor: offsetShadow.color,
-    borderRadius: radius.md,
-  },
-  button: {
-    minHeight: touchTarget,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.primary,
-    borderColor: colors.ink,
-    borderWidth: border.width,
-    borderRadius: radius.md,
-    paddingHorizontal: spacing.lg,
-  },
-});

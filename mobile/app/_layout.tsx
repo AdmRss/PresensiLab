@@ -11,6 +11,8 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 
+import { AuthProvider, useAuth } from '@/features/auth/AuthProvider';
+import { ScopeProvider, useScope } from '@/features/scope/ScopeProvider';
 import { colors } from '@/theme/tokens';
 
 SplashScreen.preventAutoHideAsync();
@@ -33,9 +35,44 @@ export default function RootLayout() {
   if (!loaded && !error) return null;
 
   return (
-    <>
-      <StatusBar style="dark" />
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }} />
-    </>
+    <AuthProvider>
+      <ScopeProvider>
+        <StatusBar style="dark" />
+        <RootStack />
+      </ScopeProvider>
+    </AuthProvider>
+  );
+}
+
+// Route guards mirror the auth state; index.tsx redirects to the right place. Guards are a UX
+// boundary only: data access is enforced by Firestore Rules and the backend.
+function RootStack() {
+  const { status } = useAuth();
+  const { roles } = useScope();
+  const ready = status === 'ready';
+  return (
+    <Stack
+      screenOptions={{
+        headerShown: false,
+        contentStyle: { backgroundColor: colors.background },
+      }}
+    >
+      <Stack.Screen name="index" />
+      <Stack.Protected guard={status === 'signedOut' || status === 'registering'}>
+        <Stack.Screen name="(auth)" />
+      </Stack.Protected>
+      <Stack.Protected guard={status === 'needsProfile'}>
+        <Stack.Screen name="complete-profile" />
+      </Stack.Protected>
+      <Stack.Protected guard={ready}>
+        <Stack.Screen name="praktikan" />
+      </Stack.Protected>
+      <Stack.Protected guard={ready && roles.includes('asprak')}>
+        <Stack.Screen name="asprak" />
+      </Stack.Protected>
+      <Stack.Protected guard={ready && roles.includes('aslab')}>
+        <Stack.Screen name="aslab" />
+      </Stack.Protected>
+    </Stack>
   );
 }
