@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { loadConfig } from '../src/lib/config';
-import { adminAppOptions } from '../src/lib/firebaseAdmin';
+import { loadConfig } from '../../src/lib/config';
+import { adminAppOptions } from '../../src/lib/firebaseAdmin';
 
 describe('loadConfig', () => {
   it('defaults to port 3000 in development and treats blank values as unset', () => {

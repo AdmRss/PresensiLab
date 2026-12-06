@@ -1,0 +1,157 @@
+import { FieldValue, Timestamp, type Firestore, type Transaction } from 'firebase-admin/firestore';
+
+import { newAuditRef, writeAudit } from '../../lib/audit';
+import type { Clock } from '../../lib/clock';
+import { conflict, notFound, unprocessable } from '../../lib/errors';
+import { requireCourseManager } from '../../lib/scope';
+import type { Actor } from '../../middleware/auth';
+import { labRef, toLab, type Lab } from '../labs/repository';
+import { nimIndexRef, userRef } from '../profiles/repository';
+import {
+  activeAssistantAssignmentsInCourse,
+  assistantAssignmentRef,
+  leaveRequestsInLab,
+  studentMembershipRef,
+  toMembership,
+  type Membership,
+} from './repository';
+import type { InsertByNimInput, TransferInput } from './schemas';
+
+export type InsertResult = { membership: Membership; result: 'created' | 'updated' };
+
+// Reads the lab, checks the actor manages its course and that it is not archived.
+async function loadManagedActiveLab(db: Firestore, tx: Transaction, actor: Actor, labId: string): Promise<Lab> {
+  const snap = await tx.get(labRef(db, labId));
+  if (!snap.exists) throw notFound('Lab');
+  const lab = toLab(snap);
+  await requireCourseManager(db, tx, lab.courseId, actor.uid);
+  if (lab.archived) throw conflict('LAB_ARCHIVED', 'Lab is archived');
+  return lab;
+}
+
+// Resolves a registered account by NIM. Unregistered NIMs never get access (BR-001).
+async function loadAccountByNim(db: Firestore, tx: Transaction, nim: string) {
+  const index = await tx.get(nimIndexRef(db, nim));
+  const uid = index.get('uid') as string | undefined;
+  if (!index.exists || !uid) throw unprocessable('ACCOUNT_NOT_FOUND', 'No registered account for this NIM');
+  const user = await tx.get(userRef(db, uid));
+  if (!user.exists) throw unprocessable('ACCOUNT_NOT_FOUND', 'No registered account for this NIM');
+  return { uid, name: user.get('name') as string, nim: user.get('nim') as string };
+}
+
+// LAB-002: Aslab inserts one Praktikan into a managed lab. One active lab per course per
+// student ({courseId}_{uid}); a student in another lab must be transferred instead.
+export async function insertStudent(db: Firestore, actor: Actor, labId: string, input: InsertByNimInput): Promise<InsertResult> {
+  const auditRef = newAuditRef(db);
+  return db.runTransaction(async (tx) => {
+    const lab = await loadManagedActiveLab(db, tx, actor, labId);
+    const account = await loadAccountByNim(db, tx, input.nim);
+    const ref = studentMembershipRef(db, lab.courseId, account.uid);
+    const [existing, assistantInCourse] = await Promise.all([
+      tx.get(ref),
+      tx.get(activeAssistantAssignmentsInCourse(db, lab.courseId, account.uid)),
+    ]);
+
+    if (!assistantInCourse.empty) throw conflict('ROLE_CONFLICT', 'Account is an Asprak in this course');
+
+    const now = FieldValue.serverTimestamp();
+    if (existing.exists && existing.get('active') === true) {
+      if (existing.get('labId') !== lab.id) throw conflict('CONFLICT_OTHER_LAB', 'Student is in another lab; use transfer');
+      if (!input.update) throw conflict('ALREADY_EXISTS', 'Student is already in this lab');
+      tx.update(ref, { name: account.name, nim: account.nim, updatedAt: now });
+      return { membership: { ...toMembership(existing), name: account.name, nim: account.nim }, result: 'updated' };
+    }
+
+    const membership = { courseId: lab.courseId, labId: lab.id, uid: account.uid, active: true, name: account.name, nim: account.nim };
+    tx.set(ref, { ...membership, addedBy: actor.uid, createdAt: now, updatedAt: now });
+    writeAudit(tx, auditRef, {
+      actorUid: actor.uid,
+      action: 'student.insert',
+      targetId: ref.id,
+      courseId: lab.courseId,
+      details: { labId: lab.id, uid: account.uid },
+    });
+    return { membership: { id: ref.id, ...membership }, result: 'created' };
+  });
+}
+
+// LAB-002 + AUTH-003: inserting an Asprak grants scoped Asprak authority for that lab only.
+// A Praktikan of the same course cannot also be its Asprak (BR-001).
+export async function insertAssistant(db: Firestore, actor: Actor, labId: string, input: InsertByNimInput): Promise<InsertResult> {
+  const auditRef = newAuditRef(db);
+  return db.runTransaction(async (tx) => {
+    const lab = await loadManagedActiveLab(db, tx, actor, labId);
+    const account = await loadAccountByNim(db, tx, input.nim);
+    const ref = assistantAssignmentRef(db, lab.id, account.uid);
+    const [existing, studentInCourse] = await Promise.all([tx.get(ref), tx.get(studentMembershipRef(db, lab.courseId, account.uid))]);
+
+    if (studentInCourse.exists && studentInCourse.get('active') === true) {
+      throw conflict('ROLE_CONFLICT', 'Account is a Praktikan in this course');
+    }
+
+    const now = FieldValue.serverTimestamp();
+    if (existing.exists && existing.get('active') === true) {
+      if (!input.update) throw conflict('ALREADY_EXISTS', 'Asprak is already assigned to this lab');
+      tx.update(ref, { name: account.name, nim: account.nim, updatedAt: now });
+      return { membership: { ...toMembership(existing), name: account.name, nim: account.nim }, result: 'updated' };
+    }
+
+    const assignment = { courseId: lab.courseId, labId: lab.id, uid: account.uid, active: true, name: account.name, nim: account.nim };
+    tx.set(ref, { ...assignment, assignedBy: actor.uid, createdAt: now, updatedAt: now });
+    writeAudit(tx, auditRef, {
+      actorUid: actor.uid,
+      action: 'assistant.assign',
+      targetId: ref.id,
+      courseId: lab.courseId,
+      details: { labId: lab.id, uid: account.uid },
+    });
+    return { membership: { id: ref.id, ...assignment }, result: 'created' };
+  });
+}
+
+// LAB-003 / A-007: prospective transfer within one course. Schedules and historical records
+// (attendance, leave, fines) keep their own labId. Refused while the student has a pending or
+// approved leave request for a future session in the old lab.
+export async function transferStudent(
+  db: Firestore,
+  clock: Clock,
+  actor: Actor,
+  membershipId: string,
+  input: TransferInput,
+): Promise<Membership> {
+  const ref = db.doc(`student_memberships/${membershipId}`);
+  const auditRef = newAuditRef(db);
+  return db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists || snap.get('active') !== true) throw notFound('Membership');
+    const membership = toMembership(snap);
+    await requireCourseManager(db, tx, membership.courseId, actor.uid);
+
+    const target = await tx.get(labRef(db, input.targetLabId));
+    if (!target.exists) throw notFound('Target lab');
+    const targetLab = toLab(target);
+    if (targetLab.courseId !== membership.courseId) throw unprocessable('DIFFERENT_COURSE', 'Target lab is in another course');
+    if (targetLab.archived) throw conflict('LAB_ARCHIVED', 'Target lab is archived');
+    if (targetLab.id === membership.labId) throw conflict('SAME_LAB', 'Student is already in this lab');
+
+    const now = Timestamp.fromDate(clock.now());
+    const leaves = await tx.get(leaveRequestsInLab(db, membership.uid, membership.labId));
+    const blocking = leaves.docs.some((doc) => {
+      const status = doc.get('status');
+      const start = doc.get('sessionStartAt') as Timestamp | undefined;
+      return (status === 'pending' || status === 'approved') && start !== undefined && start.toMillis() > now.toMillis();
+    });
+    if (blocking) throw conflict('ACTIVE_LEAVE_IN_OLD_LAB', 'Pending or approved leave for a future session in the current lab');
+
+    tx.update(ref, { labId: targetLab.id, transferredAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
+    writeAudit(tx, auditRef, {
+      actorUid: actor.uid,
+      action: 'membership.transfer',
+      targetId: membershipId,
+      courseId: membership.courseId,
+      reason: input.reason,
+      details: { fromLabId: membership.labId, toLabId: targetLab.id, uid: membership.uid },
+    });
+    return { ...membership, labId: targetLab.id };
+  });
+}

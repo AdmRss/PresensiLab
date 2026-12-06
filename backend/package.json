@@ -13,7 +13,9 @@
     "start": "node --env-file-if-exists=.env dist/index.js",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:emulator": "npx --yes firebase-tools@15 emulators:exec --only auth,firestore --project demo-presensilab \"node node_modules/vitest/vitest.mjs run -c vitest.emulator.config.mts\"",
+    "seed": "tsx --env-file-if-exists=.env scripts/seed.ts"
   },
   "dependencies": {
     "express": "^5.3.0",
@@ -22,10 +24,12 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@firebase/rules-unit-testing": "^6.0.0",
     "@types/express": "^5.0.6",
     "@types/node": "^24.19.4",
     "@types/supertest": "^7.2.1",
     "eslint": "^10.16.0",
+    "firebase": "^13.4.0",
     "supertest": "^7.3.2",
     "tsx": "^4.23.15",
     "typescript": "~6.0",

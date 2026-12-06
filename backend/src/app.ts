@@ -1,8 +1,23 @@
 import express from 'express';
 
+import { systemClock } from './lib/clock';
+import { loadConfig } from './lib/config';
+import type { AppDeps } from './lib/deps';
+import { getAdmin } from './lib/firebaseAdmin';
+import { requireAuth } from './middleware/auth';
 import { errorHandler, notFound } from './middleware/errors';
+import { labRoutes } from './modules/labs/routes';
+import { membershipRoutes } from './modules/memberships/routes';
+import { profileRoutes } from './modules/profiles/routes';
 
-export function createApp() {
+const defaultDeps = (): AppDeps => ({
+  db: () => getAdmin(loadConfig()).db,
+  auth: () => getAdmin(loadConfig()).auth,
+  clock: systemClock,
+});
+
+export function createApp(overrides: Partial<AppDeps> = {}) {
+  const deps: AppDeps = { ...defaultDeps(), ...overrides };
   const app = express();
   app.disable('x-powered-by');
 
@@ -11,7 +26,14 @@ export function createApp() {
     res.json({ status: 'ok' });
   });
 
-  // Feature routers are mounted under /api/v1 as they are built (docs/API_CONTRACTS.md).
+  // Every /api/v1 command requires a verified Firebase ID token (docs/API_CONTRACTS.md).
+  const api = express.Router();
+  api.use(express.json({ limit: '100kb' }));
+  api.use(requireAuth(deps.auth));
+  api.use(profileRoutes(deps));
+  api.use(labRoutes(deps));
+  api.use(membershipRoutes(deps));
+  app.use('/api/v1', api);
 
   app.use(notFound);
   app.use(errorHandler);
