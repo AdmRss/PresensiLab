@@ -19,7 +19,7 @@ import {
   type LabFormValues,
 } from './labFormModel';
 import type { Lab } from './types';
-import { useCurrentLocation } from './useCurrentLocation';
+import { useLocationFix } from '@/features/location/useLocationFix';
 
 type Props =
   | { mode: 'create'; courseId: string; onSaved: (lab: Lab) => void }
@@ -44,7 +44,7 @@ export function LabForm(props: Props) {
   );
   const [touched, setTouched] = useState(false);
   const command = useCommand(submitLab);
-  const location = useCurrentLocation();
+  const location = useLocationFix();
 
   const { errors } = validateLabForm(values, props.mode);
   const serverErrors: LabFormErrors = Object.fromEntries(
@@ -125,7 +125,7 @@ export function LabForm(props: Props) {
         {loc.status === 'error' ? (
           <Banner
             variant="warning"
-            text={loc.message}
+            text={`${loc.message} Koordinat tetap bisa diisi manual.`}
             action={
               loc.canOpenSettings ? (
                 <Button

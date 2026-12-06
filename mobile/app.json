@@ -8,7 +8,9 @@
     "scheme": "presensilab",
     "userInterfaceStyle": "light",
     "backgroundColor": "#F4EFE4",
-    "platforms": ["android"],
+    "platforms": [
+      "android"
+    ],
     "android": {
       "package": "app.presensilab",
       "googleServicesFile": "./google-services.json",
@@ -50,7 +52,8 @@
           "color": "#0078BF"
         }
       ],
-      "@maplibre/maplibre-react-native"
+      "@maplibre/maplibre-react-native",
+      "@react-native-community/datetimepicker"
     ],
     "experiments": {
       "typedRoutes": true,

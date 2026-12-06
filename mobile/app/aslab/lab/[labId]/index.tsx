@@ -1,4 +1,4 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
@@ -11,6 +11,10 @@ import { Banner, Skeleton } from '@/components/States';
 import { formatRupiah } from '@/features/labs/format';
 import { useCourseLabs, useLab, useLabRoster } from '@/features/labs/hooks';
 import { ArchiveSheet, InsertSheet, TransferSheet } from '@/features/labs/sheets';
+import { useLabsSessions, useNow } from '@/features/sessions/hooks';
+import { sessionPhase } from '@/features/sessions/types';
+import { StatusChip } from '@/components/StatusChip';
+import { formatDate, formatTimeRange } from '@/lib/time';
 import type { Lab, Member } from '@/features/labs/types';
 import { border, colors, radius, spacing, typography } from '@/theme/tokens';
 
@@ -22,6 +26,8 @@ export default function LabDetailScreen() {
   const students = useLabRoster('student_memberships', lab?.courseId, lab?.id);
   const assistants = useLabRoster('assistant_assignments', lab?.courseId, lab?.id);
   const courseLabs = useCourseLabs(lab?.courseId ?? null);
+  const sessions = useLabsSessions(labId ? [labId] : []);
+  const now = useNow();
 
   const [sheet, setSheet] = useState<'student' | 'assistant' | 'archive' | null>(null);
   const [transferring, setTransferring] = useState<Member | null>(null);
@@ -119,6 +125,28 @@ export default function LabDetailScreen() {
                 title={m.name}
                 subtitle={`NIM ${m.nim}`}
                 left={<Avatar name={m.name} tint={colors.highlightTint} />}
+              />
+            ))}
+          </ListContainer>
+        ) : null}
+      </Section>
+
+      <Section title={`Sesi (${sessions.data.length})`}>
+        {sessions.loading ? <Skeleton rows={2} /> : null}
+        {sessions.error ? <Banner variant="error" text="Daftar sesi tidak bisa dimuat." /> : null}
+        {!sessions.loading && sessions.data.length === 0 ? (
+          <Empty text="Belum ada sesi. Asprak lab ini yang menjadwalkan sesi." />
+        ) : null}
+        {sessions.data.length > 0 ? (
+          <ListContainer>
+            {[...sessions.data].reverse().map((s) => (
+              <ListRow
+                key={s.id}
+                title={s.title}
+                subtitle={`${formatDate(s.startAt)} · ${formatTimeRange(s.startAt, s.endAt)}`}
+                right={<StatusChip kind="session" status={sessionPhase(s, now)} viewer="staff" />}
+                chevron
+                onPress={() => router.push(`/aslab/lab/${lab.id}/sesi/${s.id}` as Href)}
               />
             ))}
           </ListContainer>

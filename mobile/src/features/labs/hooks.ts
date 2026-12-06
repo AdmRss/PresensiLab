@@ -7,9 +7,9 @@ import {
   type DocumentData,
   type DocumentSnapshot,
 } from 'firebase/firestore';
-import { useEffect, useState } from 'react';
 
 import { getFirebase } from '@/lib/firebase';
+import { useLive, type Live } from '@/lib/useLive';
 
 import type { Lab, Member } from './types';
 
@@ -17,37 +17,9 @@ import type { Lab, Member } from './types';
 // Aslab roster queries always filter on courseId so the rule can be proven. Listeners detach on
 // unmount. Results are sorted in the app, so no composite index is needed.
 
-export type Live<T> = { data: T; loading: boolean; error: boolean };
-
-type Subscribe<T> = (next: (data: T) => void, fail: () => void) => () => void;
-
-// State is tagged with the key it belongs to, so a changed key reads as "loading" without
-// resetting state inside the effect.
-function useLive<T>(key: string | null, empty: T, subscribe: Subscribe<T>): Live<T> {
-  const [state, setState] = useState<{
-    key: string | null;
-    data: T;
-    error: boolean;
-  }>({ key: null, data: empty, error: false });
-  useEffect(() => {
-    if (!key) return;
-    return subscribe(
-      (data) => setState({ key, data, error: false }),
-      () => setState({ key, data: empty, error: true }),
-    );
-    // `key` encodes every input of `subscribe`; `empty` is a module constant.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key]);
-  const current = key !== null && state.key === key;
-  return {
-    data: current ? state.data : empty,
-    loading: key !== null && !current,
-    error: current && state.error,
-  };
-}
-
 const NO_LABS: Lab[] = [];
 const NO_MEMBERS: Member[] = [];
+const NO_LAB_MAP: Record<string, Lab> = {};
 
 const toLab = (snap: DocumentSnapshot<DocumentData>): Lab => {
   const d = snap.data() ?? {};
@@ -66,6 +38,8 @@ const toLab = (snap: DocumentSnapshot<DocumentData>): Lab => {
   };
 };
 
+export type { Live };
+
 export function useCourseName(courseId: string | null): string | null {
   return useLive<string | null>(courseId, null, (next, fail) =>
     onSnapshot(
@@ -74,6 +48,31 @@ export function useCourseName(courseId: string | null): string | null {
       fail,
     ),
   ).data;
+}
+
+// Several labs by ID (e.g. the Asprak's assigned labs), keyed by lab ID.
+export function useLabsById(labIds: string[]): Live<Record<string, Lab>> {
+  const ids = [...new Set(labIds)].sort();
+  return useLive(ids.length ? `labs:${ids.join(',')}` : null, NO_LAB_MAP, (next, fail) => {
+    const found = new Map<string, Lab | null>();
+    const emit = () => {
+      if (found.size < ids.length) return; // wait for every lab's first snapshot
+      const labs: Record<string, Lab> = {};
+      for (const [id, lab] of found) if (lab) labs[id] = lab;
+      next(labs);
+    };
+    const unsubscribes = ids.map((id) =>
+      onSnapshot(
+        doc(getFirebase().db, 'labs', id),
+        (snap) => {
+          found.set(id, snap.exists() ? toLab(snap) : null);
+          emit();
+        },
+        fail,
+      ),
+    );
+    return () => unsubscribes.forEach((u) => u());
+  });
 }
 
 export function useCourseLabs(courseId: string | null): Live<Lab[]> {

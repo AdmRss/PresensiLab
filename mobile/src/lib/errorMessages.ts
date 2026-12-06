@@ -27,6 +27,32 @@ const messages: Record<string, string> = {
   DIFFERENT_COURSE: 'Lab tujuan berasal dari mata kuliah lain.',
   ACTIVE_LEAVE_IN_OLD_LAB:
     'Masih ada izin aktif untuk sesi mendatang di lab lama. Selesaikan dulu sebelum memindahkan.',
+  // Sessions
+  SESSION_CONFLICT_LAB: 'Bentrok dengan sesi lain di lab ini pada jam yang sama.',
+  SESSION_CONFLICT_ASPRAK: 'Bentrok dengan sesi lain yang kamu pegang pada jam yang sama.',
+  SESSION_IN_PAST: 'Waktu mulai harus di masa depan.',
+  SESSION_ALREADY_OPENED: 'Sesi sudah pernah dibuka, jadi tidak bisa diubah lagi.',
+  SESSION_PAST: 'Sesi sudah lewat dan tidak bisa diubah.',
+  SESSION_ARCHIVED: 'Sesi ini sudah diarsipkan.',
+  SESSION_HAS_RECORDS: 'Sesi sudah punya presensi, izin atau denda, jadi tidak bisa diarsipkan.',
+  OPEN_TOO_EARLY: 'Sesi baru bisa dibuka 15 menit sebelum jadwal mulai.',
+  SESSION_ENDED: 'Jadwal sesi sudah berakhir.',
+  SESSION_CLOSED: 'Sesi sudah ditutup. Gunakan Buka ulang.',
+  SESSION_NOT_OPEN: 'Sesi belum dibuka atau sudah ditutup.',
+  REOPEN_NOT_ALLOWED: 'Buka ulang hanya bisa di hari yang sama, sebelum jadwal berakhir.',
+  POLICY_INCOMPATIBLE:
+    'Toleransi keterlambatan lab lebih panjang dari durasi sesi. Minta Aslab memperbaikinya.',
+  // Attendance
+  NOT_MEMBER: 'Kamu tidak terdaftar sebagai Praktikan di lab sesi ini.',
+  APPROVED_LEAVE: 'Izinmu untuk sesi ini sudah disetujui, jadi presensi tidak diperlukan.',
+  ALREADY_ATTENDED: 'Presensimu untuk sesi ini sudah tercatat.',
+  LOCATION_STALE:
+    'Lokasi sudah terlalu lama atau jam perangkat tidak sesuai. Perbarui lokasi lalu kirim lagi.',
+  LOCATION_INACCURATE:
+    'Akurasi lokasi lebih dari 50 m. Pindah ke tempat terbuka lalu perbarui lokasi.',
+  LOCATION_MOCKED: 'Lokasi terdeteksi palsu (mock). Matikan aplikasi lokasi palsu.',
+  OUTSIDE_RADIUS: 'Kamu berada di luar radius lab.',
+  INVALID_COORDINATES: 'Koordinat lokasi tidak valid. Perbarui lokasi.',
   // Firebase Auth
   'auth/email-already-in-use': 'Email sudah terdaftar. Silakan masuk.',
   'auth/invalid-email': 'Format email tidak valid.',

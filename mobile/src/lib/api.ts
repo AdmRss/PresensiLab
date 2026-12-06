@@ -5,7 +5,7 @@ import { getFirebase } from './firebase';
 // ID token. Only the backend's committed result counts as success; there is no optimistic
 // success and no retry that could duplicate a command (commands are idempotent server-side).
 
-export const SLOW_AFTER_MS = 5_000; // Render free tier may be waking up
+export const SLOW_AFTER_MS = 5_000; // the local backend or its ngrok tunnel may be slow to answer
 export const TIMEOUT_MS = 60_000;
 
 export class ApiError extends Error {
