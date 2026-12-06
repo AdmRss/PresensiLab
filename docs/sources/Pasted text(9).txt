@@ -1,0 +1,197 @@
+Only the parts that would need the Blaze plan are changed: lines 89–90, 119, 168 and 174. Everything else, including numbering, is copied as-is.
+
+```
+Alright lets do step by step, you guide me trough everything lets start by phase 1 [PDF Attached] is the fix sprint from 1-4,
+---------------------------------------------
+You Said:
+For example, your requirements contain the following:
+1. Role-based access (Exactly what Praktikan, Asprak and Aslab can read and modify): 
+   Can read:
+   - Their own schedules, sessions and session status, in real time. [Explicit, Sprint 2 #2 and Sprint 4 #3]
+   - Their own attendance records. [Explicit, Sprint 1]
+   - The status of their own leave (izin) requests, in real time. [Explicit, Sprint 4 #7]
+   - Their own fines (tagihan), amounts, payment status and payment history. [Explicit, Sprint 4 #5–6]
+   - The lab map, lab markers and lab activity info (current and next practicum). [Explicit, Sprint 3 #4–5]
+   Can create or modify:
+   - Create their own attendance record, only once per session, only while the session is open, and only inside the radius. [Explicit]
+   - Create a leave request for a specific session, with a reason. [Explicit]
+   - Start a payment for their own fine. The transaction is created through the backend. [Explicit]
+   Cannot:
+   - Change attendance status, fine status or payment status. Payment status is set only by the backend webhook. [Explicit, Sprint 4 #5]
+   - Decide their own leave request. [Inferred]
+   Can read:
+   - Classes, schedules and sessions they are responsible for. [Explicit, Sprint 4 #3]
+   - Attendance of praktikan in their sessions. [Explicit]
+   - Leave requests and AI analysis results, only for praktikan they are responsible for. [Explicit, Sprint 4 #7]
+   Can modify:
+   - Open and close sessions. [Explicit]
+   - Manage attendance ("memantau & mengelola presensi"). [Explicit] The PDF doesn't say exactly what "mengelola" allows, such as manually correcting an attendance record. This needs verification.
+   - Accept or reject leave requests. [Explicit]
+   Cannot:
+   - Manage praktikan distribution or lab configuration, including location, radius and grace period. [Explicit, Sprint 4 #3]
+   - Read anything outside their own labs or classes. [Inferred from "yang menjadi tanggung jawabnya"]
+   Can read:
+   - A dashboard across all labs they manage: lab and praktikan counts, session status, location and time, current and upcoming schedules, activity history. [Explicit, Sprint 4 #2]
+   - Financial history from fines. [Explicit]
+   Can modify:
+   - Labs: add, edit and manage name, location, coordinates and radius, with single or bulk insert per course. [Explicit]
+   - Praktikan: single or bulk insert into a lab, and moving them between labs. [Explicit]
+   - Asprak: single or bulk insert into a lab, and moving them between labs. [Explicit]
+   - Attendance radius and the late-time limit (grace period). [Explicit]
+   - Review bulk-insert rows before saving: accept, deny, edit, or fill in missing data. [Explicit]
+   Cannot or No need:
+   - Move practicum schedules.
+   - Open or close sessions, or decide leave requests.
+   - Can create or edit schedules and sessions.
+
+2. Grace period (Whether it is configured per laboratory, course or session): 
+   Per laboratory, set by the Aslab when they set up or manage the lab.
+   - Who: the Aslab. "Set batasan keterlambatan waktu" is in Section 1 (Manajemen laboratorium oleh Aslab). Asprak can't do it, because Section 3 says Asprak has no authority over "konfigurasi seluruh laboratorium".
+   - Level: per laboratory. It sits in the same list as lab settings like name, location, coordinates and attendance radius ("set cakupan lokasi presensi"). So it's most naturally a field on each lab, next to the radius.
+   - When: during lab setup or editing, before sessions run. The late check in Section 4 compares the student's check-in time with the session start time plus the grace period. So the value has to exist before the Asprak opens a session
+ 
+3. AI integration (Whether classification and sentiment analysis are both required): The praktikan's leave reason is sent to the lecturer's AI API. The API returns a category (e.g. sakit / keluarga / lainnya) and a sentiment (e.g. positif / negatif / netral). Both are saved with the request in Firestore and shown to the Asprak as supporting info. The Asprak decides to accept or reject.
+
+4. Excused absence (How to handle approval when a fine already exists): 
+   Manual attendance (Asprak)
+   1. Only the Asprak assigned to that session can do it, only while the session is open, and only within the grace period.
+   2. A reason is required (e.g. "device error", "no GPS").
+   3. Each one is logged: which Asprak, which student, the timestamp and the reason. The log can't be edited or deleted.
+   4. It's flagged as a location-validation override, so it's visible as an exception and doesn't look like a hole in the Sprint 3 location rule.
+   5. After the grace period ends, there's no manual check-in. The student checks in normally and the late fine applies.
+   Izin
+   1. Students can submit izin any time before the scheduled start time of a session.
+   2. One izin per student per session. A rejected request can't be resubmitted.
+   3. An approved izin means excused absence with no fine. The attendance status never becomes "hadir".
+   4. Stated policy: no izin after the scheduled start, including emergencies during class.
+   5. Also no resubmit after rejections.
+   6. Semester sessions is created by the department birocracy which then the asprak will insert all the sessions trough an insertion feature later on.
+
+5. Bulk insert (File format, duplicate handling and partial failures): 
+   - Three separate bulk inserts: labs per course, praktikan into a lab, asprak into a lab.
+   - Downloadable CSV template for each.
+   - Each row appears in an editable scroll-view list (accept / deny / edit / fill empty fields) before saving.
+   - Single insert is also available for each.
+Template	Columns
+template_lab.csv	kode_mk, nama_lab, lokasi, latitude, longitude, radius_m, grace_period_min
+template_praktikan.csv	nim, nama, email, kode_lab
+template_asprak.csv	nim, nama, email, kode_lab
+   Parsing rules:
+   - Accept both , and ; as delimiters.
+   - Accept a decimal comma in coordinates and normalize it to a dot.
+   - Strip the UTF-8 BOM.
+   - Treat NIM as text, so leading zeros are kept.
+   - Validate the header row first. If it doesn't match the template, reject the whole file.
+   1. The Aslab downloads the template, fills it in and uploads it.
+   2. The CSV is parsed on the client (e.g. PapaParse). The raw file is not stored, so no Firebase Storage is needed. For the audit trail, the job document records the filename, who uploaded it, when, and the row count.
+   3. The client writes each parsed row to staging in Firestore: import_jobs/{jobId}/rows/{rowId}, with a status. No Cloud Function is used.
+   4. The review scroll-view reads from staging. The Aslab accepts, denies or edits rows.
+   5. Commit: accepted, valid rows are written to the real collections.
+   6. Rows with missing accounts stay in the job as waiting_registration.
+   7. The job shows a summary and the remaining rows.
+Status	Meaning	Can be accepted?
+valid	Passes all checks	Yes, accepted by default
+warning	An optional field is empty	Yes, highlighted
+error	Missing required field, bad format, unknown kode_lab, wrong role	No, the Aslab must fix it first
+duplicate_in_file	Same key appears earlier in the file	Denied by default
+already_exists	Key already in Firestore	"Denied by default; can switch to ""update existing"""
+conflict_other_lab	Praktikan already in another lab of the same course	No. The Aslab is sent to the move feature
+waiting_registration	NIM/email has no account yet	No, stays pending
+   - Unique keys: kode_mk + nama_lab for labs, nim for praktikan and asprak.
+   - Within the file: the first occurrence is kept and later ones are flagged.
+   - Against Firestore: existing records are never overwritten silently. The Aslab chooses deny or update.
+   - Same-course conflict: a praktikan already in a lab of that course can't be inserted again. It's a move, not an insert.
+   - Idempotent writes: the unique key is the document ID (e.g. the NIM), so retrying a row never creates a duplicate.
+   - During validation, each NIM or email is looked up in users.
+   - Found, with the correct role → the row continues normally.
+   - Found, with the wrong role (e.g. an asprak account in the praktikan CSV) → error.
+   - Not found → waiting_registration. The row isn't committed, and the other rows aren't blocked.
+   - The job stays open with a "Re-check accounts" button. After students register, the Aslab presses it. Rows whose accounts now exist become valid and can be committed without uploading the file again.
+   - NIM uniqueness at registration is enforced through a nim_index/{nim} document, so the lookup never matches two accounts.
+   - Validation stage: invalid rows can't reach the database. The Aslab fixes or denies them.
+   - Commit stage: writes go in small batches, not all-or-nothing. A Firestore batch has a 500-write limit. [Medium confidence, verify in the current Firebase docs]
+   - If some writes fail (network or permission errors), the successful rows stay saved. Failed rows stay in staging with their error and a "Retry failed" button.
+   - Summary after commit: X inserted · Y updated · Z failed · W waiting registration · V denied.
+   - A job is marked completed only when no rows are pending. Otherwise it stays partial.
+   - Only the Aslab can read or write import_jobs. Enforce this in Firestore Security Rules.
+   - The Aslab can only import into labs and courses they manage.
+   - Completed jobs are archived or deleted after a set period, so staging doesn't grow forever.
+   1. Students and asprak must register before they can be assigned. Unregistered rows wait, and the rest proceed.
+   2. Existing data is never overwritten without the Aslab's explicit choice.
+   3. Moving a praktikan between labs uses the move feature, not a bulk insert.
+
+6. Location validation (Required GPS accuracy and handling of unreliable coordinates): 
+   expo-location returns coords.accuracy: an estimated error radius in meters. [High confidence]
+   
+   Rules:
+   1. Max accuracy: 50 m. Readings with accuracy worse than 50 m are rejected as unreliable. GPS inside buildings is often 20–60 m off, so a stricter limit would block honest students in the lab. [Medium confidence on typical indoor values]
+   2. Freshness: reject readings older than 30 seconds, using timestamp.
+   3. Inside-radius check: distance ≤ radius. Don't add or subtract the accuracy value. Rule 1 already handles bad readings, and this keeps the logic simple to explain.
+   4. Minimum lab radius: 50 m. The Aslab can't set a radius smaller than the accuracy limit. Otherwise even a good reading could fail the check.
+   - Use Accuracy.High and collect readings for up to ~10 seconds. Use the best reading (lowest accuracy value) and stop early once one is ≤ 20 m.
+   - Show live feedback: "Accuracy ±35 m — waiting for a better signal…"
+   - After the timeout with nothing acceptable, show a clear error and a Retry button. Suggest moving near a window or turning on Wi-Fi, which improves accuracy.
+   - If it still fails, the student goes to the Asprak for manual attendance within the grace period, which you already have.
+Condition	Message / action
+Permission denied	Explain why, with a button to open settings
+Location services off	Ask to enable GPS (hasServicesEnabledAsync)
+No coordinates yet	Loading state, then timeout → retry
+Accuracy > 50 m	"""Signal too weak (±X m)"", then retry"
+Outside radius	"""You are X m from [Lab], max Y m"""
+Mock location detected	"Reject: ""Fake GPS detected"""
+Network error	Attendance isn't sent. Show the error and retry
+   On Android, expo-location exposes a mocked flag. Reject check-ins when it's true. [Medium confidence, verify in the current expo-location docs] This isn't foolproof, because rooted devices can bypass it. State that limitation openly.
+   Sprint 3 says location validation must be part of recording attendance, not just a UI check. So:
+   1. The app sends latitude, longitude, accuracy, timestamp, mocked to the backend.
+   2. The backend re-checks: the session is open, no duplicate check-in, accuracy ≤ 50 m, the reading is fresh, not mocked, and Haversine distance ≤ the lab radius from Firestore.
+   3. Only the backend writes the attendance record. Security Rules block direct client writes to attendance.
+   4. The backend also stores the accuracy and distance with the record. That's useful as evidence if a student disputes a result.
+   Limitation: the server can't prove that the coordinates are real. It can only enforce the rules on what the client sends. This setup blocks casual cheating, not determined spoofing.
+
+7. Payment gateway (Transaction expiry, retries and repeated callbacks): 
+   The PDF says Midtrans "boleh lainya juga" and requires a sandbox, so Duitku sandbox is fine. [High confidence]
+   
+   But "just to show it works" doesn't reduce the requirements. The PDF still requires all of these, even in sandbox:
+   - Transactions created through the backend
+   - The secret / API key never stored in the app
+   - Status confirmed through a verified callback, never from the client's response
+   - Pending / success / failed status shown, plus a payment history
+   - Notifications for new fines, successful payments and failed payments
+   I'm not certain of the exact details, so check each one in the Duitku sandbox docs. This needs verification.
+   - The create-transaction request accepts an expiry period in minutes. [Medium confidence]
+   - Callbacks include a signature, an MD5 hash built from the merchant code, amount, order ID and API key, which your backend must check. [Medium confidence on the exact formula]
+   - There's a check transaction status API you can call from the backend. [Medium confidence]
+   - A result code marks success vs failure. Confirm which codes mean which. [Low confidence on the exact values]
+   Duitku's server must be able to reach your callback URL. A backend running on localhost won't receive callbacks. The backend is a Node/Express server using the Firebase Admin SDK, deployed on Render (free tier); use a tunnel like ngrok during local development. No Cloud Functions are used, so the project stays on the Spark plan. On the free tier the server sleeps after ~15 minutes of inactivity and takes ~30–60 seconds to wake, so the first callback after idle may time out and rely on Duitku's retry. [High confidence on the localhost issue; Medium confidence on Render free-tier limits and Duitku retry behavior, verify both]
+   - fines/{fineId}: one per late event. Status: unpaid → paid. It never changes back.
+   - payments/{merchantOrderId}: one per payment attempt, linked to fineId. Status: pending / success / failed / expired.
+   Keeping these separate is what makes retries clean. A fine can have several attempts, but only one can succeed.
+   - Set the expiry to 60 minutes when creating the transaction. That's your choice; state it as a policy.
+   - Store expiresAt on the payment document.
+   - If no success callback arrives by then, mark the attempt expired. Do this lazily: the backend checks expiresAt whenever the student opens the fine, presses "Check status" or starts a retry. No scheduled function is used, since that needs Cloud Functions (Blaze) and a sleeping Render server can't run timers reliably.
+   - An expired attempt doesn't affect the fine, which stays unpaid. Send a notification such as "Payment expired, please try again". That covers the PDF's "membutuhkan penyelesaian lebih lanjut".
+   - Retry = a new transaction with a new merchantOrderId (e.g. FINE123-2). Never reuse an order ID.
+   - Only one active attempt per fine. If a pending attempt hasn't expired, reopen its payment URL instead of creating a new one. This prevents double charges.
+   - Before creating a new attempt, the backend checks the old one with Duitku's status API, in case it was paid but the callback was lost.
+   - Block payment entirely if the fine is already paid.
+   Payment gateways may send the same callback more than once. [High confidence, standard behavior] Backend steps:
+   1. Verify the signature. If it's invalid, reject the callback and log it.
+   2. Check that the amount matches the stored amount (Rp2000).
+   3. Look up the payment by merchantOrderId. If it's not found, reject.
+   4. If the payment is already in a final state (success/failed/expired), return OK and do nothing else. No second update, no second notification.
+   5. Otherwise, update the payment and the fine in one Firestore transaction. Then send the notification once.
+   6. Always respond 200 to valid callbacks, including duplicates, so Duitku stops retrying.
+   Edge case: a success callback arrives after you marked the attempt expired. The money was actually paid, so accept it: set the payment to success and the fine to paid. A success callback always overrides expired. Also store a processedCallbacks log for debugging.
+   - The app opens the Duitku payment URL (in-app browser or WebView).
+   - When the student returns, the app shows pending and listens to Firestore for the status. It never sets the status itself.
+   - Add a "Check status" button that asks the backend to query Duitku. This helps if a callback was delayed.
+   Late check-in → fine created (notification) → pay → Duitku sandbox page → simulated success → callback → fine paid (notification) → payment history updated. Also show one failed or expired attempt followed by a successful retry. That demonstrates the full status handling the PDF asks for.
+```
+
+**What changed:**
+- **5 → steps 2–3:** the CSV is parsed on the client, so no Firebase Storage and no Cloud Function are needed.
+- **5 → security line:** I removed the Storage Rules. Only Firestore Security Rules remain.
+- **7 → callback paragraph:** the backend is now Render with an Express server and the Admin SDK, and the paragraph notes the sleep and wake delay.
+- **7 → expiry:** the scheduled check is now a lazy check, since a scheduled job would need Cloud Functions.
+
+**Before the demo, check whether Duitku actually retries a callback that timed out.** I haven't confirmed it, and the Render choice depends on it. If it doesn't retry, the "Check status" button covers it, but you'd have to press it. You can also open the backend URL a minute before presenting to wake the server.
