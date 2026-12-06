@@ -52,8 +52,14 @@ export type AttendanceRecord = {
 export type Fine = {
   id: string;
   sessionId: string;
+  courseId: string;
+  labId: string;
+  name: string; // snapshot at creation (Aslab Keuangan reads it without a join)
+  nim: string;
   amountIdr: number;
   status: 'unpaid' | 'paid';
+  activeAttemptId: string | null;
+  paidAt: Date | null;
   sessionTitle: string;
   sessionStartAt: Date | null;
   createdAt: Date | null;

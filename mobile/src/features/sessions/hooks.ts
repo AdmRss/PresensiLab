@@ -21,7 +21,7 @@ import type { AttendanceRecord, Fine, PolicySnapshot, Session } from './types';
 // Aslab (courseId + sessionId); fines by owner. Equality filters only (no composite index);
 // sorting happens here.
 
-const toDate = (v: unknown): Date | null => (v instanceof Timestamp ? v.toDate() : null);
+export const toDate = (v: unknown): Date | null => (v instanceof Timestamp ? v.toDate() : null);
 const db = () => getFirebase().db;
 
 export function toSession(snap: DocumentSnapshot<DocumentData>): Session {
@@ -66,13 +66,19 @@ const toAttendance = (snap: DocumentSnapshot<DocumentData>): AttendanceRecord =>
   };
 };
 
-const toFine = (snap: DocumentSnapshot<DocumentData>): Fine => {
+export const toFine = (snap: DocumentSnapshot<DocumentData>): Fine => {
   const d = snap.data() ?? {};
   return {
     id: snap.id,
     sessionId: d.sessionId,
+    courseId: d.courseId,
+    labId: d.labId,
+    name: d.name ?? '',
+    nim: d.nim ?? '',
     amountIdr: d.amountIdr,
     status: d.status,
+    activeAttemptId: d.activeAttemptId ?? null,
+    paidAt: toDate(d.paidAt),
     sessionTitle: d.sessionTitle ?? '',
     sessionStartAt: toDate(d.sessionStartAt),
     createdAt: toDate(d.createdAt),

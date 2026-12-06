@@ -4,6 +4,7 @@ import { StyleSheet, Text } from 'react-native';
 import { AppBar } from '@/components/AppBar';
 import { ReceiptStrip } from '@/components/ReceiptStrip';
 import { Screen } from '@/components/Screen';
+import { ShortcutRow, ShortcutTile } from '@/components/ShortcutTile';
 import { Banner, EmptyState, Skeleton } from '@/components/States';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { formatRupiah } from '@/features/labs/format';
@@ -53,6 +54,34 @@ export default function BerandaScreen() {
           ) : null}
         </>
       )}
+      {memberships.length > 0 ? (
+        <ShortcutRow>
+          <ShortcutTile
+            icon="file-document-edit-outline"
+            label="Ajukan izin"
+            tint={colors.primaryTint}
+            onPress={() => router.push('/ajukan-izin' as Href)}
+          />
+          <ShortcutTile
+            icon="paperclip"
+            label="Izin saya"
+            tint={colors.highlightTint}
+            onPress={() => router.push('/izin' as Href)}
+          />
+          <ShortcutTile
+            icon="receipt"
+            label="Tagihan"
+            tint={colors.accentTint}
+            onPress={() => router.push('/tagihan' as Href)}
+          />
+          <ShortcutTile
+            icon="history"
+            label="Pembayaran"
+            tint={colors.paperGrey}
+            onPress={() => router.push('/pembayaran' as Href)}
+          />
+        </ShortcutRow>
+      ) : null}
       {unpaid.length > 0 ? (
         <ReceiptStrip
           onPress={() => router.push('/tagihan' as Href)}
