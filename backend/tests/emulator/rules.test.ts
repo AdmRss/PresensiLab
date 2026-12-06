@@ -52,6 +52,9 @@ beforeAll(async () => {
     await setDoc(doc(db, 'attendance/s1_other'), record('other', { status: 'late', fineId: 's1_other' }));
     await setDoc(doc(db, 'fines/s1_other'), record('other', { amountIdr: 5000, status: 'unpaid', attendanceId: 's1_other' }));
     await setDoc(doc(db, 'leave_requests/s1_praktikan'), record('praktikan', { status: 'withdrawn', reason: 'Sakit' }));
+    await setDoc(doc(db, 'leave_requests/s1_other'), record('other', { status: 'pending', reason: 'Acara keluarga', aiStatus: 'completed' }));
+    await setDoc(doc(db, 'fines/s1_paid'), record('paid', { amountIdr: 5000, status: 'paid', name: 'Fajar', nim: '006' }));
+    await setDoc(doc(db, 'payments/PLORDER1'), { fineId: 's1_other', uid: 'other', courseId: C1, labId: 'lab1', amountIdr: 5000, state: 'pending' });
   });
 });
 
@@ -167,8 +170,58 @@ describe('fines', () => {
     assertFails(setDoc(doc(as('other'), 'fines/s1_other'), { status: 'paid' }, { merge: true })));
 });
 
+describe('leave_requests', () => {
+  const queue = (uid: string, labId: string) =>
+    getDocs(query(collection(as(uid), 'leave_requests'), where('labId', '==', labId), where('status', '==', 'pending')));
+  it('the owner can list own requests and get one by ID, even before it exists', async () => {
+    await assertSucceeds(getDocs(query(collection(as('other'), 'leave_requests'), where('uid', '==', 'other'))));
+    await assertSucceeds(getDoc(doc(as('other'), 'leave_requests/s1_other')));
+    await assertSucceeds(getDoc(doc(as('other'), 'leave_requests/s9_other')));
+  });
+  it("another Praktikan cannot read someone else's request", async () => {
+    await assertFails(getDoc(doc(as('praktikan'), 'leave_requests/s1_other')));
+    await assertFails(getDocs(query(collection(as('praktikan'), 'leave_requests'), where('uid', '==', 'other'))));
+  });
+  it('the Asprak of the lab can list the pending queue', () => assertSucceeds(queue('asprak', 'lab1')));
+  it('an Asprak of another lab or a revoked Asprak cannot', async () => {
+    await assertFails(queue('asprak2', 'lab1'));
+    await assertFails(queue('formerasprak', 'lab1'));
+  });
+  it('an Asprak query without a labId filter is denied', () =>
+    assertFails(getDocs(query(collection(as('asprak'), 'leave_requests'), where('status', '==', 'pending')))));
+  it('the Aslab cannot read leave requests (reasons stay with the Asprak)', async () => {
+    await assertFails(getDoc(doc(as('aslab'), 'leave_requests/s1_other')));
+    await assertFails(getDocs(query(collection(as('aslab'), 'leave_requests'), where('courseId', '==', C1))));
+  });
+  it('nobody can submit or decide by writing directly', async () => {
+    await assertFails(setDoc(doc(as('praktikan'), 'leave_requests/s2_praktikan'), { uid: 'praktikan', reason: 'x', status: 'pending' }));
+    await assertFails(setDoc(doc(as('asprak'), 'leave_requests/s1_other'), { status: 'approved' }, { merge: true }));
+  });
+});
+
+describe('payments', () => {
+  it('the owner can list and get own attempts', async () => {
+    await assertSucceeds(getDocs(query(collection(as('other'), 'payments'), where('uid', '==', 'other'))));
+    await assertSucceeds(getDoc(doc(as('other'), 'payments/PLORDER1')));
+  });
+  it('nobody else can, not even the Aslab of the course', async () => {
+    await assertFails(getDoc(doc(as('praktikan'), 'payments/PLORDER1')));
+    await assertFails(getDoc(doc(as('aslab'), 'payments/PLORDER1')));
+    await assertFails(getDocs(query(collection(as('aslab'), 'payments'), where('courseId', '==', C1))));
+  });
+  it('the owner cannot mark an attempt successful', () =>
+    assertFails(setDoc(doc(as('other'), 'payments/PLORDER1'), { state: 'success' }, { merge: true })));
+});
+
+describe('Aslab Keuangan (paid fines)', () => {
+  it('the Aslab of the course lists paid fines with name snapshots (no join)', () =>
+    assertSucceeds(getDocs(query(collection(as('aslab'), 'fines'), where('courseId', '==', C1), where('status', '==', 'paid')))));
+  it('an Aslab of another course cannot', () =>
+    assertFails(getDocs(query(collection(as('aslab2'), 'fines'), where('courseId', '==', C1), where('status', '==', 'paid')))));
+});
+
 describe('backend-only collections', () => {
-  it.each(['nim_index/001', 'lab_code_index/B2', 'audit_logs/a1', 'leave_requests/s1_praktikan'])('%s is not readable, even by an Aslab', (path) =>
+  it.each(['nim_index/001', 'lab_code_index/B2', 'audit_logs/a1'])('%s is not readable, even by an Aslab', (path) =>
     assertFails(getDoc(doc(as('aslab'), path))),
   );
 });

@@ -87,7 +87,20 @@ service cloud.firestore {
         && (resource.data.uid == request.auth.uid || managesCourse(resource.data.courseId));
     }
 
-    // nim_index, lab_code_index, audit_logs, leave_requests (until the leave slice) and
-    // everything else: no client access.
+    // LEA-001..004: own requests and the Asprak of that lab (leave queue). The Aslab never
+    // reads leave reasons (DATA_MODEL §1). Queries: owner "uid == me"; Asprak
+    // "labId == L && status == pending" or "sessionId == S && labId == L".
+    match /leave_requests/{recordId} {
+      allow get: if isOwnRecordId(recordId);
+      allow read: if signedIn()
+        && (resource.data.uid == request.auth.uid || assistsLab(resource.data.labId));
+    }
+
+    // PAY-004: payment attempts are read by their owner only (query "uid == me" or by ID).
+    match /payments/{orderId} {
+      allow read: if signedIn() && resource.data.uid == request.auth.uid;
+    }
+
+    // nim_index, lab_code_index, audit_logs, device_tokens and everything else: no client access.
   }
 }
