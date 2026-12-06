@@ -84,6 +84,9 @@ export async function checkIn(db: Firestore, clock: Clock, actor: Actor, session
         courseId: session.courseId,
         labId: session.labId,
         uid: actor.uid,
+        // Snapshots copied from the attendance written above (Aslab Keuangan reads no join).
+        name: membership.name,
+        nim: membership.nim,
         attendanceId: id,
         amountIdr: snapshot.fineAmountIdr,
         status: 'unpaid',

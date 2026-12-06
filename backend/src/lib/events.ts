@@ -1,18 +1,31 @@
-// Domain events raised AFTER a transaction commits (A-009). Push notifications arrive in
-// slice 09: the FCM adapter will implement these, recipients derived from current lab
-// memberships. Until then they are no-ops. Failures are logged and never undo the commit.
+// Domain events raised AFTER a transaction commits (A-009, D-025). Push notifications arrive
+// in slice 09: the FCM adapter will implement these, with recipients derived from current
+// memberships and the event's owner. Until then they are no-ops. Failures are logged and
+// never undo the commit. Payloads never carry leave reasons or payment data (BR-014).
 export type SessionEventPayload = { sessionId: string; labId: string; courseId: string; title: string };
+export type LeaveDecidedPayload = { leaveId: string; uid: string; sessionId: string; decision: 'approved' | 'rejected' };
+export type FinePayload = { fineId: string; uid: string; sessionId: string };
 
 export interface DomainEvents {
   // NOT-001: first opening only; reopen never calls this (BR-008, SES-002-AC04).
   sessionFirstOpened(event: SessionEventPayload): Promise<void>;
   // NOT-001 / BR-007: schedule edits notify the lab's Praktikan.
   sessionChanged(event: SessionEventPayload): Promise<void>;
+  // NOT-002: leave decision to the request owner.
+  leaveDecided(event: LeaveDecidedPayload): Promise<void>;
+  // NOT-002: new fine, payment success and payment failure to the bill owner.
+  fineCreated(event: FinePayload): Promise<void>;
+  paymentSucceeded(event: FinePayload): Promise<void>;
+  paymentFailed(event: FinePayload): Promise<void>;
 }
 
 export const noopEvents: DomainEvents = {
   sessionFirstOpened: async () => {},
   sessionChanged: async () => {},
+  leaveDecided: async () => {},
+  fineCreated: async () => {},
+  paymentSucceeded: async () => {},
+  paymentFailed: async () => {},
 };
 
 // Fire-and-forget after commit; never throws to the caller.

@@ -1,7 +1,7 @@
 import request from 'supertest';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { DomainEvents } from '../../src/lib/events';
+import { noopEvents, type DomainEvents } from '../../src/lib/events';
 import { adminForTests, appForTests, bearer, signUp, testClock, uniq } from './helpers';
 
 // Sessions (SCH-002, SES-001/002) and GPS check-in (ATT-002/003/008, FIN-001) against the
@@ -15,7 +15,7 @@ const LNG = 110.4381;
 const M_PER_DEG_LAT = (Math.PI / 180) * 6_371_008.8;
 
 const clock = testClock(at(-24 * 60 * MIN));
-const events: DomainEvents = { sessionFirstOpened: vi.fn(async () => {}), sessionChanged: vi.fn(async () => {}) };
+const events: DomainEvents = { ...noopEvents, sessionFirstOpened: vi.fn(async () => {}), sessionChanged: vi.fn(async () => {}) };
 const app = appForTests({ clock, events });
 const { db } = adminForTests();
 

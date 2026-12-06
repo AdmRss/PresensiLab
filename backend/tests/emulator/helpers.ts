@@ -23,7 +23,16 @@ export function adminForTests() {
 
 export function appForTests(overrides: Partial<AppDeps> = {}) {
   const admin = adminForTests();
-  return createApp({ db: () => admin.db, auth: () => admin.auth, ...overrides });
+  // No real adapter is ever built in tests: AI and payments are absent unless a test injects
+  // its own test-only double; background work runs inline-but-detached like production.
+  return createApp({
+    db: () => admin.db,
+    auth: () => admin.auth,
+    analyzer: () => null,
+    payments: () => null,
+    publicBaseUrl: null,
+    ...overrides,
+  });
 }
 
 // A clock the test moves explicitly (server time decides lateness and freshness).

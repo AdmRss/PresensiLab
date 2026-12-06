@@ -7,7 +7,8 @@ export type AuditAction =
   | 'membership.transfer'
   | 'lab.archive'
   | 'session.archive'
-  | 'session.reopen';
+  | 'session.reopen'
+  | 'leave.decide';
 
 export type AuditEntry = {
   actorUid: string;
