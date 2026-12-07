@@ -26,7 +26,7 @@ export default function CompleteProfileScreen() {
   };
 
   return (
-    <Screen contentStyle={styles.content}>
+    <Screen keyboard contentStyle={styles.content}>
       <Text style={[typography.headlineLg, styles.ink]}>Lengkapi profil</Text>
       <Text style={[typography.bodyMd, styles.secondary]}>
         Akun {user?.email ?? ''} sudah dibuat, tetapi profil belum tersimpan. Isi nama dan NIM untuk

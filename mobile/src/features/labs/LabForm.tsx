@@ -183,7 +183,7 @@ export function LabForm(props: Props) {
           keyboardType="number-pad"
           mono
           unit="Rp"
-          helper="Nominal minimum mengikuti batas Duitku (belum diverifikasi)"
+          helper="Rp10.000–Rp1.000.000 (minimum Duitku)."
           error={errorFor('fineAmountIdr')}
         />
       </FormSection>

@@ -32,7 +32,8 @@ export function LeaveDecisionSheet({
   const decide = useCommand(decideLeave);
   const retry = useCommand(retryAnalysis);
   const [decided, setDecided] = useState<LeaveResult | null>(null);
-  const [confirmReject, setConfirmReject] = useState(false);
+  // Both decisions are final, so each asks for confirmation first (UX-001-AC03).
+  const [confirm, setConfirm] = useState<'approved' | 'rejected' | null>(null);
   const busy = decide.running || retry.running;
 
   const run = async (decision: 'approved' | 'rejected') => {
@@ -43,21 +44,21 @@ export function LeaveDecisionSheet({
   const view = aiView(leave, now);
   const actions = decided ? (
     <Button variant="secondary" label="Tutup" onPress={onClose} />
-  ) : confirmReject ? (
+  ) : confirm ? (
     <>
       <Button
-        variant="destructive"
-        label="Ya, tolak izin"
-        onPress={() => run('rejected')}
+        variant={confirm === 'approved' ? 'primary' : 'destructive'}
+        label={confirm === 'approved' ? 'Ya, setujui izin' : 'Ya, tolak izin'}
+        onPress={() => run(confirm)}
         loading={decide.running}
         disabled={busy}
       />
-      <Button variant="secondary" label="Batal" onPress={() => setConfirmReject(false)} disabled={busy} />
+      <Button variant="secondary" label="Batal" onPress={() => setConfirm(null)} disabled={busy} />
     </>
   ) : (
     <>
-      <Button label="Setujui" onPress={() => run('approved')} loading={decide.running} disabled={busy} />
-      <Button variant="destructive" label="Tolak" onPress={() => setConfirmReject(true)} disabled={busy} />
+      <Button label="Setujui" onPress={() => setConfirm('approved')} disabled={busy} />
+      <Button variant="destructive" label="Tolak" onPress={() => setConfirm('rejected')} disabled={busy} />
     </>
   );
 
@@ -119,7 +120,12 @@ export function LeaveDecisionSheet({
           </Text>
         </View>
       ) : null}
-      {confirmReject && !decided ? (
+      {confirm === 'approved' && !decided ? (
+        <Text style={[typography.bodyMd, styles.ink]}>
+          Setujui izin ini? Presensi {name} untuk sesi ini dicatat IZIN tanpa denda. Keputusan final.
+        </Text>
+      ) : null}
+      {confirm === 'rejected' && !decided ? (
         <Text style={[typography.bodyMd, styles.ink]}>
           Tolak izin ini? Keputusan final dan Praktikan tidak bisa mengajukan ulang untuk sesi ini.
         </Text>

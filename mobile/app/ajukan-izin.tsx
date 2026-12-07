@@ -57,6 +57,7 @@ export default function AjukanIzinScreen() {
 
   return (
     <Screen
+      keyboard
       header={<AppBar title="Ajukan izin" subtitle="IZIN" back />}
       footer={
         <BottomActionBar safeBottom>

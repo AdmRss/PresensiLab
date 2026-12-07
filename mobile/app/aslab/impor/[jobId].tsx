@@ -1,11 +1,12 @@
 import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { useState } from 'react';
-import { FlatList, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { FlatList, StyleSheet, Text, View } from 'react-native';
 
 import { AppBar } from '@/components/AppBar';
 import { BottomActionBar } from '@/components/BottomActionBar';
 import { BottomSheet } from '@/components/BottomSheet';
 import { Button } from '@/components/Button';
+import { ChipRow } from '@/components/ChipRow';
 import { CommandStatus } from '@/components/CommandStatus';
 import { DecisionToggle } from '@/components/DecisionToggle';
 import { Screen } from '@/components/Screen';
@@ -111,11 +112,11 @@ export default function TinjauImporScreen() {
       <CommandStatus running={recheck.running} slow={recheck.slow} error={recheck.error} onRetry={recheck.retry} />
       <CommandStatus running={commit.running} slow={commit.slow} error={commit.error} onRetry={commit.retry} />
       {rows.error ? <Banner variant="error" text="Baris impor tidak bisa dimuat." /> : null}
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>
+      <ChipRow>
         {FILTERS.map((f) => (
           <Chip key={f.key} label={f.label} selected={filter === f.key} onPress={() => setFilter(f.key)} />
         ))}
-      </ScrollView>
+      </ChipRow>
       {rows.loading ? <Skeleton rows={4} height={96} /> : null}
     </View>
   );
@@ -149,7 +150,9 @@ export default function TinjauImporScreen() {
         keyExtractor={(r) => r.id}
         ListHeaderComponent={header}
         ListEmptyComponent={
-          !rows.loading ? <Text style={[typography.bodyMd, styles.secondary]}>Tidak ada baris untuk filter ini.</Text> : undefined
+          !rows.loading && !rows.error ? (
+            <Text style={[typography.bodyMd, styles.secondary]}>Tidak ada baris untuk filter ini.</Text>
+          ) : undefined
         }
         contentContainerStyle={styles.list}
         ItemSeparatorComponent={() => <View style={styles.gap} />}
@@ -259,7 +262,6 @@ const styles = StyleSheet.create({
   ink: { color: colors.ink },
   secondary: { color: colors.textSecondary },
   headerBlock: { gap: spacing.sm, paddingBottom: spacing.md },
-  filters: { gap: spacing.sm, paddingVertical: spacing.xs },
   list: { paddingBottom: spacing.xl },
   gap: { height: spacing.md },
   card: {

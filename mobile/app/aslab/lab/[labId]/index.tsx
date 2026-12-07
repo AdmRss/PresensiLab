@@ -95,7 +95,7 @@ export default function LabDetailScreen() {
         {students.error ? (
           <Banner variant="error" text="Daftar Praktikan tidak bisa dimuat." />
         ) : null}
-        {!students.loading && students.data.length === 0 ? (
+        {!students.loading && !students.error && students.data.length === 0 ? (
           <Empty text="Belum ada Praktikan." />
         ) : null}
         {students.data.length > 0 ? (
@@ -125,7 +125,7 @@ export default function LabDetailScreen() {
         {assistants.error ? (
           <Banner variant="error" text="Daftar Asprak tidak bisa dimuat." />
         ) : null}
-        {!assistants.loading && assistants.data.length === 0 ? (
+        {!assistants.loading && !assistants.error && assistants.data.length === 0 ? (
           <Empty text="Belum ada Asprak." />
         ) : null}
         {assistants.data.length > 0 ? (
@@ -145,7 +145,7 @@ export default function LabDetailScreen() {
       <Section title={`Sesi (${sessions.data.length})`}>
         {sessions.loading ? <Skeleton rows={2} /> : null}
         {sessions.error ? <Banner variant="error" text="Daftar sesi tidak bisa dimuat." /> : null}
-        {!sessions.loading && sessions.data.length === 0 ? (
+        {!sessions.loading && !sessions.error && sessions.data.length === 0 ? (
           <Empty text="Belum ada sesi. Asprak lab ini yang menjadwalkan sesi." />
         ) : null}
         {sessions.data.length > 0 ? (

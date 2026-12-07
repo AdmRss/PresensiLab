@@ -10,7 +10,7 @@ import { useScope } from '@/features/scope/ScopeProvider';
 export default function NewLabScreen() {
   const { activeCourseId } = useScope();
   return (
-    <Screen header={<AppBar title="Tambah lab" subtitle={activeCourseId ?? undefined} back />}>
+    <Screen keyboard header={<AppBar title="Tambah lab" subtitle={activeCourseId ?? undefined} back />}>
       {activeCourseId ? (
         <LabForm
           mode="create"

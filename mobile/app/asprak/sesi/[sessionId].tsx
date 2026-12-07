@@ -108,6 +108,7 @@ export default function AsprakSessionScreen() {
 
   return (
     <Screen
+      keyboard
       header={header}
       footer={footer ? <BottomActionBar>{footer}</BottomActionBar> : undefined}
     >

@@ -63,8 +63,11 @@ describe('validateLabForm', () => {
     );
   });
 
-  it('has no hard minimum fine beyond a positive amount', () => {
-    expect(validateLabForm({ ...valid, fineAmountIdr: '1' }, 'create').errors).toEqual({});
+  it('requires at least Rp10.000 (D-036)', () => {
+    expect(validateLabForm({ ...valid, fineAmountIdr: '10.000' }, 'create').errors).toEqual({});
+    expect(validateLabForm({ ...valid, fineAmountIdr: '9.999' }, 'create').errors.fineAmountIdr).toBe(
+      'Denda minimal Rp10.000.',
+    );
     expect(
       validateLabForm({ ...valid, fineAmountIdr: '0' }, 'create').errors.fineAmountIdr,
     ).toBeDefined();

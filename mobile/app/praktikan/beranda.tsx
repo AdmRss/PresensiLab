@@ -38,7 +38,9 @@ export default function BerandaScreen() {
         />
       ) : (
         <>
-          <Text style={[typography.titleMd, styles.ink]}>Sesi berikutnya</Text>
+          <Text style={[typography.titleMd, styles.ink]}>
+            {featured?.status === 'open' ? 'Sesi berlangsung' : 'Sesi berikutnya'}
+          </Text>
           {sessions.loading ? <Skeleton rows={2} height={120} /> : null}
           {sessions.error ? (
             <Banner variant="error" text="Jadwal tidak bisa dimuat. Periksa koneksi." />

@@ -72,8 +72,9 @@ export function validateLabForm(
   }
 
   const fineAmountIdr = parseInteger(values.fineAmountIdr);
-  if (!Number.isInteger(fineAmountIdr) || fineAmountIdr <= 0)
-    errors.fineAmountIdr = 'Denda harus bilangan bulat lebih dari 0.';
+  // D-036: Rp10.000 is Duitku's minimum transaction; the backend enforces the same range.
+  if (!Number.isInteger(fineAmountIdr) || fineAmountIdr < 10_000)
+    errors.fineAmountIdr = 'Denda minimal Rp10.000.';
   else if (fineAmountIdr > 1_000_000) errors.fineAmountIdr = 'Denda maksimal Rp1.000.000.';
 
   if (Object.keys(errors).length > 0) return { errors, code };

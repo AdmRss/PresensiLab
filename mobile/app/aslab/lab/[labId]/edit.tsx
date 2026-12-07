@@ -10,7 +10,7 @@ export default function EditLabScreen() {
   const { labId } = useLocalSearchParams<{ labId: string }>();
   const { data: lab, loading, error } = useLab(labId);
   return (
-    <Screen header={<AppBar title="Ubah lab" subtitle={lab?.code} back />}>
+    <Screen keyboard header={<AppBar title="Ubah lab" subtitle={lab?.code} back />}>
       {loading ? <Skeleton rows={5} /> : null}
       {error || (!loading && !lab) ? (
         <Banner variant="error" text="Lab tidak ditemukan atau tidak bisa dimuat." />

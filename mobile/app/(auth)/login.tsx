@@ -29,7 +29,7 @@ export default function LoginScreen() {
   };
 
   return (
-    <Screen contentStyle={styles.content}>
+    <Screen keyboard contentStyle={styles.content}>
       <Text style={[typography.displayLg, styles.ink]}>PresensiLab</Text>
       <Text style={[typography.bodyLg, styles.secondary]}>Masuk dengan akun kampusmu.</Text>
       <TextField

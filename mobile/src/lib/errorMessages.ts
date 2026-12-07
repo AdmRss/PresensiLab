@@ -1,8 +1,8 @@
 // Indonesian messages for backend error codes (docs/API_CONTRACTS.md) and Firebase Auth codes.
 const messages: Record<string, string> = {
   // Transport
-  TIMEOUT: 'Server tidak merespons dalam 60 detik. Coba lagi.',
-  NETWORK: 'Tidak bisa terhubung ke server. Periksa koneksi internet lalu coba lagi.',
+  TIMEOUT: 'Tidak dapat terhubung ke server. Periksa koneksi atau coba lagi.',
+  NETWORK: 'Tidak dapat terhubung ke server. Periksa koneksi atau coba lagi.',
   INTERNAL: 'Terjadi kesalahan di server. Coba lagi.',
   UNKNOWN: 'Permintaan gagal. Coba lagi.',
   // Generic

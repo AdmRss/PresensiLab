@@ -1,6 +1,7 @@
 import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { formatDateLong } from '@/lib/time';
 import { border, colors, radius, spacing, typography } from '@/theme/tokens';
 
 type Props = {
@@ -40,7 +41,7 @@ export function DateTimeField({ label, mode, value, onChange, error }: Props) {
       },
     });
   };
-  const display = value ? (mode === 'time' ? `${value.replace(':', '.')} WIB` : value) : 'Pilih';
+  const display = value ? (mode === 'time' ? `${value.replace(':', '.')} WIB` : formatDateLong(value)) : 'Pilih';
   return (
     <View style={styles.field}>
       <Text style={[typography.labelLg, styles.ink]}>{label}</Text>

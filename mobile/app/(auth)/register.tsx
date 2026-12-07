@@ -51,7 +51,7 @@ export default function RegisterScreen() {
   const show = (key: keyof typeof errors) => (touched ? errors[key] : undefined);
 
   return (
-    <Screen contentStyle={styles.content}>
+    <Screen keyboard contentStyle={styles.content}>
       <Text style={[typography.displayLg, styles.ink]}>Daftar</Text>
       <Text style={[typography.bodyLg, styles.secondary]}>
         Akun baru belum punya peran. Aslab yang mendaftarkanmu ke lab.

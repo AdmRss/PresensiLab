@@ -34,7 +34,7 @@ export default function AslabSessionScreen() {
     );
   }
   return (
-    <Screen header={header}>
+    <Screen keyboard header={header}>
       <SessionTicket session={s} viewer="staff" now={now} />
       <RosterView
         members={members.data}

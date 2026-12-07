@@ -1,4 +1,4 @@
-import { formatDate, formatTime, formatTimeRange, fromWib, jakartaDate, toWibParts } from './time';
+import { formatDate, formatDateLong, formatTime, formatTimeRange, fromWib, jakartaDate, toWibParts } from './time';
 
 describe('WIB time helpers', () => {
   const instant = new Date('2026-12-07T01:05:00Z'); // 08.05 WIB, Monday
@@ -24,5 +24,18 @@ describe('WIB time helpers', () => {
     expect(fromWib('2026-02-31', '08:00')).toBeNull();
     expect(fromWib('2026-12-07', '24:00')).toBeNull();
     expect(fromWib('7/12/2026', '08:00')).toBeNull();
+  });
+});
+
+describe('formatDateLong (session form date)', () => {
+  it('shows an Indonesian date', () => {
+    expect(formatDateLong('2026-12-07')).toBe('Senin, 7 Des 2026');
+    expect(formatDateLong('2026-12-13')).toBe('Minggu, 13 Des 2026');
+    expect(formatDateLong('2027-01-01')).toBe('Jumat, 1 Jan 2027');
+  });
+
+  it('returns unparseable input unchanged', () => {
+    expect(formatDateLong('2026-02-31')).toBe('2026-02-31');
+    expect(formatDateLong('')).toBe('');
   });
 });

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
+import { ChipRow } from '@/components/ChipRow';
 import { Avatar, ListContainer, ListRow } from '@/components/List';
 import { StatBlock, StatGrid } from '@/components/StatBlock';
 import { Banner, Chip, EmptyState, Skeleton } from '@/components/States';
@@ -65,7 +66,7 @@ export function RosterView({ members, records, phase, loading, error }: Props) {
         />
       </StatGrid>
       <TextField label="Cari" value={search} onChangeText={setSearch} placeholder="Nama atau NIM" />
-      <View style={styles.filters}>
+      <ChipRow>
         {FILTERS.map((f) => (
           <Chip
             key={f.key}
@@ -74,7 +75,7 @@ export function RosterView({ members, records, phase, loading, error }: Props) {
             onPress={() => setFilter(f.key)}
           />
         ))}
-      </View>
+      </ChipRow>
       {loading ? <Skeleton rows={4} /> : null}
       {error ? <Banner variant="error" text="Rekap tidak bisa dimuat. Periksa koneksi." /> : null}
       {!loading && !error && shown.length === 0 ? (
@@ -102,6 +103,5 @@ export function RosterView({ members, records, phase, loading, error }: Props) {
 
 const styles = StyleSheet.create({
   root: { gap: spacing.md },
-  filters: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   secondary: { color: colors.textSecondary },
 });

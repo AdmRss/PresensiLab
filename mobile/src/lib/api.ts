@@ -24,6 +24,16 @@ export class ApiError extends Error {
   }
 }
 
+type ApiBody = { data?: unknown; error?: { code?: string; fieldErrors?: Record<string, string[]> } } | null;
+
+// The backend answers every error with { error: { code } } (its 404 and error handlers too). A
+// failed response without that shape never reached it: typically ngrok's HTML page when the
+// tunnel or the laptop is down (ERR_NGROK_3200, 502/504). Treat that as a network failure.
+export function errorCodeFor(json: ApiBody): string {
+  const code = json?.error?.code;
+  return typeof code === 'string' && code !== '' ? code : 'NETWORK';
+}
+
 export type CommandOptions = { onSlow?: () => void };
 
 type Method = 'POST' | 'PATCH' | 'PUT' | 'DELETE';
@@ -55,17 +65,8 @@ export async function apiCommand<T>(
       body: JSON.stringify(body ?? {}),
       signal: controller.signal,
     });
-    const json = (await res.json().catch(() => null)) as {
-      data?: T;
-      error?: { code?: string; fieldErrors?: Record<string, string[]> };
-    } | null;
-    if (!res.ok) {
-      throw new ApiError(
-        json?.error?.code ?? (res.status >= 500 ? 'INTERNAL' : 'UNKNOWN'),
-        res.status,
-        json?.error?.fieldErrors,
-      );
-    }
+    const json = (await res.json().catch(() => null)) as ApiBody;
+    if (!res.ok) throw new ApiError(errorCodeFor(json), res.status, json?.error?.fieldErrors);
     return json?.data as T;
   } catch (error) {
     if (error instanceof ApiError) throw error;
