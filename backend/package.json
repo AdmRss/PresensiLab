@@ -15,7 +15,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:emulator": "npx --yes firebase-tools@15 emulators:exec --only auth,firestore --project demo-presensilab \"node node_modules/vitest/vitest.mjs run -c vitest.emulator.config.mts\"",
-    "seed": "tsx --env-file-if-exists=.env scripts/seed.ts"
+    "seed": "tsx --env-file-if-exists=.env scripts/seed.ts",
+    "seed:demo": "tsx --env-file-if-exists=.env scripts/seed-demo.ts"
   },
   "dependencies": {
     "express": "^5.3.0",

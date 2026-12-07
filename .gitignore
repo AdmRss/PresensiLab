@@ -41,3 +41,6 @@ Thumbs.db
 
 # Claude Code local settings (per machine)
 .claude/settings.local.json
+
+# Local demo account lists written by npm run seed:demo
+docs/*.local.md
