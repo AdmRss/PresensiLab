@@ -1,7 +1,6 @@
-// Domain events raised AFTER a transaction commits (A-009, D-025). Push notifications arrive
-// in slice 09: the FCM adapter will implement these, with recipients derived from current
-// memberships and the event's owner. Until then they are no-ops. Failures are logged and
-// never undo the commit. Payloads never carry leave reasons or payment data (BR-014).
+// Domain events raised AFTER a transaction commits (A-009, D-025). modules/push implements them
+// with FCM; recipients come from current memberships and the record's owner. Failures are
+// logged and never undo the commit. Payloads never carry leave reasons or payment data (BR-014).
 export type SessionEventPayload = { sessionId: string; labId: string; courseId: string; title: string };
 export type LeaveDecidedPayload = { leaveId: string; uid: string; sessionId: string; decision: 'approved' | 'rejected' };
 export type FinePayload = { fineId: string; uid: string; sessionId: string };
@@ -17,6 +16,8 @@ export interface DomainEvents {
   fineCreated(event: FinePayload): Promise<void>;
   paymentSucceeded(event: FinePayload): Promise<void>;
   paymentFailed(event: FinePayload): Promise<void>;
+  // NOT-002 "action required" (owner decision 2026-12-07): the checkout link expired unpaid.
+  paymentExpired(event: FinePayload): Promise<void>;
 }
 
 export const noopEvents: DomainEvents = {
@@ -26,6 +27,7 @@ export const noopEvents: DomainEvents = {
   fineCreated: async () => {},
   paymentSucceeded: async () => {},
   paymentFailed: async () => {},
+  paymentExpired: async () => {},
 };
 
 // Fire-and-forget after commit; never throws to the caller.

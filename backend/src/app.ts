@@ -2,20 +2,22 @@ import express from 'express';
 
 import { openAiCompatibleAnalyzer } from './adapters/ai';
 import { duitkuGateway } from './adapters/duitku';
+import { fcmGateway } from './adapters/fcm';
 import { runInBackground } from './lib/background';
 import { systemClock } from './lib/clock';
 import { loadConfig, type Config } from './lib/config';
 import type { AppDeps } from './lib/deps';
-import { noopEvents } from './lib/events';
 import { getAdmin } from './lib/firebaseAdmin';
 import { requireAuth } from './middleware/auth';
 import { errorHandler, notFound } from './middleware/errors';
 import { attendanceRoutes } from './modules/attendance/routes';
+import { deviceRoutes } from './modules/devices/routes';
 import { labRoutes } from './modules/labs/routes';
 import { leaveRoutes } from './modules/leave/routes';
 import { membershipRoutes } from './modules/memberships/routes';
 import { duitkuWebhook, paymentRoutes } from './modules/payments/routes';
 import { profileRoutes } from './modules/profiles/routes';
+import { createPushEvents } from './modules/push/events';
 import { sessionRoutes } from './modules/sessions/routes';
 
 // Real adapters only, built from configuration; absent configuration means "not available"
@@ -29,24 +31,33 @@ const gatewayFrom = (config: Config) =>
     ? duitkuGateway({ merchantCode: config.DUITKU_MERCHANT_CODE, apiKey: config.DUITKU_API_KEY })
     : null;
 
-const defaultDeps = (): AppDeps => {
+// FCM needs the real project's Admin credentials; the emulators have no FCM.
+const pushFrom = (config: Config) =>
+  config.FIRESTORE_EMULATOR_HOST || config.FIREBASE_AUTH_EMULATOR_HOST || !config.FIREBASE_CLIENT_EMAIL || !config.FIREBASE_PRIVATE_KEY
+    ? null
+    : fcmGateway(() => getAdmin(loadConfig()).messaging);
+
+const defaultDeps = (): Omit<AppDeps, 'events'> => {
   const config = loadConfig();
   const analyzer = analyzerFrom(config);
   const gateway = gatewayFrom(config);
+  const push = pushFrom(config);
   return {
     db: () => getAdmin(loadConfig()).db,
     auth: () => getAdmin(loadConfig()).auth,
     clock: systemClock,
-    events: noopEvents,
     analyzer: () => analyzer,
     payments: () => gateway,
+    push: () => push,
     background: runInBackground,
     publicBaseUrl: config.PUBLIC_BASE_URL ?? null,
   };
 };
 
 export function createApp(overrides: Partial<AppDeps> = {}) {
-  const deps: AppDeps = { ...defaultDeps(), ...overrides };
+  const base = { ...defaultDeps(), ...overrides };
+  // Push events read through the same (possibly injected) database and gateway.
+  const deps: AppDeps = { ...base, events: overrides.events ?? createPushEvents({ db: base.db, push: base.push }) };
   const app = express();
   app.disable('x-powered-by');
 
@@ -70,6 +81,7 @@ export function createApp(overrides: Partial<AppDeps> = {}) {
   api.use(attendanceRoutes(deps));
   api.use(leaveRoutes(deps));
   api.use(paymentRoutes(deps));
+  api.use(deviceRoutes(deps));
   app.use('/api/v1', api);
 
   app.use(notFound);

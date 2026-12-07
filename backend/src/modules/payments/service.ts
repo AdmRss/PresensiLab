@@ -18,11 +18,13 @@ export type PaymentContext = {
 
 const unavailable = () => new AppError(503, 'PAYMENT_UNAVAILABLE', 'Payment provider unavailable');
 
-function announce(ctx: PaymentContext, result: ReconcileResult) {
+// `quietExpiry`: Bayar replaces an expired link right away, so "link expired" would only confuse.
+function announce(ctx: PaymentContext, result: ReconcileResult, quietExpiry = false) {
   // Fine ID = {sessionId}_{uid}; neither component contains `_`.
   const event = { fineId: result.fineId, uid: result.uid, sessionId: result.fineId.split('_')[0] ?? '' };
   if (result.change === 'settled') emitAfterCommit(() => ctx.events.paymentSucceeded(event), 'paymentSucceeded');
   if (result.change === 'failed') emitAfterCommit(() => ctx.events.paymentFailed(event), 'paymentFailed');
+  if (result.change === 'expired' && !quietExpiry) emitAfterCommit(() => ctx.events.paymentExpired(event), 'paymentExpired');
 }
 
 async function readOwnedFine(ctx: PaymentContext, actor: Actor, fineId: string): Promise<Fine> {
@@ -41,7 +43,7 @@ async function readPayment(ctx: PaymentContext, orderId: string | null): Promise
 
 // Lazy reconciliation (PAY-005): ask Duitku about an attempt that is still active and apply
 // the verified outcome. Provider unreachable → nothing changes (the attempt stays as it is).
-async function reconcileWithProvider(ctx: PaymentContext, orderId: string) {
+async function reconcileWithProvider(ctx: PaymentContext, orderId: string, quietExpiry = false) {
   if (!ctx.gateway) throw unavailable();
   let status;
   try {
@@ -51,7 +53,7 @@ async function reconcileWithProvider(ctx: PaymentContext, orderId: string) {
     throw error;
   }
   const result = await applyOutcome(ctx.db, ctx.clock, orderId, status);
-  announce(ctx, result);
+  announce(ctx, result, quietExpiry);
   return result;
 }
 
@@ -69,7 +71,7 @@ export async function checkout(ctx: PaymentContext, actor: Actor, fineId: string
     if (fresh) return paymentView(fine, attempt);
     // Double tap: the other request is still waiting for Duitku; do not start a second one.
     if (creatingInFlight(attempt, ctx.clock.now())) throw conflict('PAYMENT_IN_PROGRESS', 'Another checkout is in progress');
-    await reconcileWithProvider(ctx, attempt.id);
+    await reconcileWithProvider(ctx, attempt.id, true);
     fine = await readOwnedFine(ctx, actor, fineId);
     if (fine.status === 'paid') throw conflict('FINE_ALREADY_PAID', 'Fine is already paid');
     attempt = await readPayment(ctx, fine.activeAttemptId);

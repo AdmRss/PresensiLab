@@ -57,7 +57,7 @@ const fakeFetch = (async (url: string, init: RequestInit) => {
 }) as typeof fetch;
 
 const clock = testClock(T0);
-const events: DomainEvents = { ...noopEvents, paymentSucceeded: vi.fn(async () => {}), paymentFailed: vi.fn(async () => {}), fineCreated: vi.fn(async () => {}) };
+const events: DomainEvents = { ...noopEvents, paymentSucceeded: vi.fn(async () => {}), paymentFailed: vi.fn(async () => {}), paymentExpired: vi.fn(async () => {}), fineCreated: vi.fn(async () => {}) };
 const gateway = duitkuGateway({ merchantCode: MERCHANT, apiKey: KEY, fetchImpl: fakeFetch });
 const app = appForTests({ clock, events, payments: () => gateway, publicBaseUrl: 'https://example.test' });
 const { db } = adminForTests();
@@ -142,6 +142,8 @@ describe('POST /fines/:id/checkout (PAY-001/002)', () => {
     expect(second.status).toBe(200);
     expect(second.body.data.attempt.orderId).not.toBe(first.body.data.attempt.orderId);
     expect((await paymentDoc(first.body.data.attempt.orderId)).state).toBe('expired');
+    // Bayar replaces the expired link at once, so no "link expired" push.
+    expect(events.paymentExpired).not.toHaveBeenCalled();
   });
 
   it('a creation timeout leaves the attempt `creating`; Cek status fails it once nobody can pay it', async () => {
@@ -244,6 +246,10 @@ describe('POST /webhooks/duitku (PAY-003, BR-013)', () => {
     clock.set(at(61 * MIN));
     expect((await post(`/fines/${fineId}/check-status`, ani)).status).toBe(200);
     expect((await paymentDoc(orderId)).state).toBe('expired');
+    // NOT-002 "action required": Cek status after expiry notifies the owner once.
+    expect(events.paymentExpired).toHaveBeenCalledTimes(1);
+    expect((await post(`/fines/${fineId}/check-status`, ani)).status).toBe(200);
+    expect(events.paymentExpired).toHaveBeenCalledTimes(1);
     pay(orderId);
     clock.set(at(62 * MIN));
     expect((await sendCallback(callbackFields(orderId, 5000))).status).toBe(200);

@@ -42,6 +42,7 @@ beforeAll(async () => {
     await setDoc(doc(db, 'nim_index/001'), { uid: 'praktikan' });
     await setDoc(doc(db, 'lab_code_index/B2'), { labId: 'lab1' });
     await setDoc(doc(db, 'audit_logs/a1'), { action: 'assistant.assign' });
+    await setDoc(doc(db, 'device_tokens/tokenOfPraktikan_0123456789'), { uid: 'praktikan', platform: 'android' });
     // Sessions slice: Asprak 'asprak' runs lab1; 'asprak2' runs lab2 (same course).
     await setDoc(doc(db, 'labs/lab2'), { courseId: C1, code: 'C3', name: 'Lab C3', archived: false });
     await setDoc(doc(db, 'assistant_assignments/lab2_asprak2'), { courseId: C1, labId: 'lab2', uid: 'asprak2', active: true, name: 'Dodi', nim: '004' });
@@ -221,7 +222,20 @@ describe('Aslab Keuangan (paid fines)', () => {
 });
 
 describe('backend-only collections', () => {
-  it.each(['nim_index/001', 'lab_code_index/B2', 'audit_logs/a1'])('%s is not readable, even by an Aslab', (path) =>
-    assertFails(getDoc(doc(as('aslab'), path))),
+  it.each(['nim_index/001', 'lab_code_index/B2', 'audit_logs/a1', 'device_tokens/tokenOfPraktikan_0123456789'])(
+    '%s is not readable, even by an Aslab',
+    (path) => assertFails(getDoc(doc(as('aslab'), path))),
   );
+});
+
+describe('device tokens (NOT-003: only through PUT/DELETE /devices/token)', () => {
+  const tokenPath = 'device_tokens/tokenOfPraktikan_0123456789';
+  it('the owner cannot read, list, write or delete their own token', async () => {
+    await assertFails(getDoc(doc(as('praktikan'), tokenPath)));
+    await assertFails(getDocs(query(collection(as('praktikan'), 'device_tokens'), where('uid', '==', 'praktikan'))));
+    await assertFails(setDoc(doc(as('praktikan'), 'device_tokens/newTokenOfPraktikan_0123'), { uid: 'praktikan', platform: 'android' }));
+    await assertFails(deleteDoc(doc(as('praktikan'), tokenPath)));
+  });
+  it('another user cannot take the token over by writing it', () =>
+    assertFails(setDoc(doc(as('other'), tokenPath), { uid: 'other', platform: 'android' })));
 });

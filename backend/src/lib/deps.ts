@@ -3,6 +3,7 @@ import type { Firestore } from 'firebase-admin/firestore';
 
 import type { LeaveAnalyzer } from '../adapters/ai';
 import type { PaymentGateway } from '../adapters/duitku';
+import type { PushGateway } from '../adapters/fcm';
 import type { Background } from './background';
 import type { Clock } from './clock';
 import type { DomainEvents } from './events';
@@ -18,6 +19,8 @@ export type AppDeps = {
   events: DomainEvents;
   analyzer: () => LeaveAnalyzer | null;
   payments: () => PaymentGateway | null;
+  // FCM; null on the emulators (there is no FCM emulator) or without Admin credentials.
+  push: () => PushGateway | null;
   background: Background;
   // Public HTTPS base for Duitku callback/return URLs (D-027); null when not configured.
   publicBaseUrl: string | null;

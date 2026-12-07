@@ -30,6 +30,7 @@ export function appForTests(overrides: Partial<AppDeps> = {}) {
     auth: () => admin.auth,
     analyzer: () => null,
     payments: () => null,
+    push: () => null,
     publicBaseUrl: null,
     ...overrides,
   });
