@@ -1,6 +1,6 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useState } from 'react';
-import { StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
 
 import { border, colors, radius, spacing, touchTarget, typography } from '@/theme/tokens';
 
@@ -13,9 +13,20 @@ type Props = Omit<TextInputProps, 'style'> & {
 };
 
 // DESIGN §4 TextField: label above, 48 dp input, 1.5 dp ink border; focus 2 dp primary;
-// error 2 dp accent + message with a pink ✕ icon.
-export function TextField({ label, error, helper, unit, mono, multiline, ...input }: Props) {
+// error 2 dp accent + message with a pink ✕ icon. Password fields (secureTextEntry) get an eye
+// button to show or hide the text.
+export function TextField({
+  label,
+  error,
+  helper,
+  unit,
+  mono,
+  multiline,
+  secureTextEntry,
+  ...input
+}: Props) {
   const [focused, setFocused] = useState(false);
+  const [revealed, setRevealed] = useState(false);
   return (
     <View style={styles.field}>
       <Text style={[typography.labelLg, styles.label]}>{label}</Text>
@@ -30,6 +41,7 @@ export function TextField({ label, error, helper, unit, mono, multiline, ...inpu
         {unit === 'Rp' ? <Text style={[typography.monoMd, styles.unit]}>Rp</Text> : null}
         <TextInput
           {...input}
+          secureTextEntry={secureTextEntry && !revealed}
           multiline={multiline}
           accessibilityLabel={label}
           placeholderTextColor={colors.textSecondary}
@@ -49,6 +61,21 @@ export function TextField({ label, error, helper, unit, mono, multiline, ...inpu
         />
         {unit && unit !== 'Rp' ? (
           <Text style={[typography.monoMd, styles.unit]}>{unit}</Text>
+        ) : null}
+        {secureTextEntry ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={revealed ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
+            onPress={() => setRevealed((r) => !r)}
+            hitSlop={2}
+            style={({ pressed }) => [styles.reveal, pressed && styles.revealPressed]}
+          >
+            <MaterialCommunityIcons
+              name={revealed ? 'eye-off-outline' : 'eye-outline'}
+              size={22}
+              color={colors.ink}
+            />
+          </Pressable>
         ) : null}
       </View>
       {error ? (
@@ -83,6 +110,15 @@ const styles = StyleSheet.create({
   input: { flex: 1, color: colors.ink, paddingVertical: spacing.sm },
   multilineInput: { minHeight: 72, textAlignVertical: 'top' },
   unit: { color: colors.textSecondary },
+  // 48 dp touch target flush with the box's right edge.
+  reveal: {
+    width: touchTarget,
+    height: touchTarget - 2 * border.width,
+    marginRight: -spacing.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  revealPressed: { opacity: 0.6 },
   errorRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   errorText: { color: colors.ink, flex: 1 },
   helper: { color: colors.textSecondary },
