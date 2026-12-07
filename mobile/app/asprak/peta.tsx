@@ -1,5 +1,5 @@
-import { PlaceholderScreen } from '@/components/PlaceholderScreen';
+import { MapScreen } from '@/features/map/MapScreen';
 
 export default function AsprakPetaScreen() {
-  return <PlaceholderScreen title="Peta" />;
+  return <MapScreen viewer="staff" />;
 }

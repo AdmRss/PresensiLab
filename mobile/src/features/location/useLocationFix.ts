@@ -29,7 +29,7 @@ export type LocationState =
   | { status: 'done'; fix: LocationFix }
   | { status: 'error'; problem: LocationProblem; message: string; canOpenSettings: boolean };
 
-class LocationProblemError extends Error {
+export class LocationProblemError extends Error {
   constructor(readonly problem: LocationProblem) {
     super(problem);
   }
@@ -73,7 +73,9 @@ function collect(
   });
 }
 
-export async function acquireLocation(): Promise<LocationFix> {
+// Location services on and foreground permission granted (asks only if Android still allows
+// it). Shared by the one-shot fix and the map's position watch.
+export async function checkLocationAccess(): Promise<void> {
   if (!(await Location.hasServicesEnabledAsync())) throw new LocationProblemError('SERVICES_OFF');
   const permission = await Location.requestForegroundPermissionsAsync();
   if (permission.status !== Location.PermissionStatus.GRANTED) {
@@ -81,6 +83,10 @@ export async function acquireLocation(): Promise<LocationFix> {
       permission.canAskAgain ? 'PERMISSION_DENIED' : 'PERMISSION_BLOCKED',
     );
   }
+}
+
+export async function acquireLocation(): Promise<LocationFix> {
+  await checkLocationAccess();
   const high = await collect(Location.Accuracy.High, true, COLLECT_MS).catch(() => null);
   if (high) return high;
   const balanced = await collect(Location.Accuracy.Balanced, false, COLLECT_MS).catch(() => null);

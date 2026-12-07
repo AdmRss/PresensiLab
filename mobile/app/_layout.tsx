@@ -72,6 +72,7 @@ function RootStack() {
         <Stack.Screen name="pembayaran" />
         <Stack.Screen name="izin" />
         <Stack.Screen name="ajukan-izin" />
+        <Stack.Screen name="peta" />
       </Stack.Protected>
       <Stack.Protected guard={ready && roles.includes('asprak')}>
         <Stack.Screen name="asprak" />
