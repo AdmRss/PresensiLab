@@ -2,8 +2,10 @@ import { z } from 'zod';
 
 import { codeSchema, reasonSchema } from '../../lib/normalize';
 
-// LAB-001/005/006, BR-005. Fine amount: positive whole rupiah, max Rp1.000.000. No minimum
-// until the Duitku sandbox limits are verified (V-004).
+// LAB-001/005/006, BR-005. Fine amount: whole rupiah from Rp10.000 (Duitku's minimum
+// transaction, D-036) to Rp1.000.000.
+export const MIN_FINE_IDR = 10_000;
+export const MAX_FINE_IDR = 1_000_000;
 const labFields = {
   name: z.string().trim().min(1).max(100),
   locationLabel: z.string().trim().min(1).max(120),
@@ -11,7 +13,7 @@ const labFields = {
   longitude: z.number().min(-180).max(180),
   radiusM: z.number().int().min(50),
   gracePeriodMin: z.number().int().min(0).max(60),
-  fineAmountIdr: z.number().int().positive().max(1_000_000),
+  fineAmountIdr: z.number().int().min(MIN_FINE_IDR).max(MAX_FINE_IDR),
 };
 
 export const createLabSchema = z

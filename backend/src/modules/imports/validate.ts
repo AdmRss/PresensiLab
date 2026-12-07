@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { codeSchema, nimSchema } from '../../lib/normalize';
+import { MAX_FINE_IDR, MIN_FINE_IDR } from '../labs/schemas';
 import type { ImportType, LabRowFields, PersonRowFields, RowAction } from './schemas';
 
 // Pure row validation for CSV imports (BR-006). The service looks the referenced documents up
@@ -166,7 +167,7 @@ export function normalizeLab(fields: LabRowFields, columnMismatch = false) {
   if (longitude === null || longitude < -180 || longitude > 180) fail('LNG_INVALID');
   if (radiusM === null || radiusM < 50) fail('RADIUS_INVALID');
   if (gracePeriodMin === null || gracePeriodMin > 60) fail('GRACE_INVALID');
-  if (fineAmountIdr === null || fineAmountIdr < 1 || fineAmountIdr > 1_000_000) fail('FINE_INVALID');
+  if (fineAmountIdr === null || fineAmountIdr < MIN_FINE_IDR || fineAmountIdr > MAX_FINE_IDR) fail('FINE_INVALID');
 
   return { values, problem: problem as string | null };
 }

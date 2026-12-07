@@ -21,7 +21,7 @@ const validLab = (courseId: string, code = uniq('L')) => ({
   longitude: 110.4381,
   radiusM: 50,
   gracePeriodMin: 10,
-  fineAmountIdr: 5000,
+  fineAmountIdr: 10000,
 });
 
 async function registered(name: string): Promise<User> {
@@ -108,6 +108,10 @@ describe('labs', () => {
     const patched = await request(app).patch(`/api/v1/labs/${lab.id}`).set(bearer(aslab.idToken)).send({ radiusM: 75, fineAmountIdr: 10000 });
     expect(patched.status).toBe(200);
     expect(patched.body.data.radiusM).toBe(75);
+    // D-036: Rp10.000 is the minimum fine, also on edit.
+    const tooLow = await request(app).patch(`/api/v1/labs/${lab.id}`).set(bearer(aslab.idToken)).send({ fineAmountIdr: 9999 });
+    expect(tooLow.status).toBe(400);
+    expect(tooLow.body.error.fieldErrors.fineAmountIdr).toBeDefined();
 
     const archived = await request(app).post(`/api/v1/labs/${lab.id}/archive`).set(bearer(aslab.idToken)).send({ reason: 'Ruang direnovasi' });
     expect(archived.status).toBe(200);

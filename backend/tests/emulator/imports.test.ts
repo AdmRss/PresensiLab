@@ -37,7 +37,7 @@ async function createLab(token: string, course: string, code = uniq('L')) {
       longitude: 107.6305,
       radiusM: 50,
       gracePeriodMin: 10,
-      fineAmountIdr: 5000,
+      fineAmountIdr: 10000,
     });
   expect(res.status).toBe(201);
   return res.body.data as { id: string; code: string };

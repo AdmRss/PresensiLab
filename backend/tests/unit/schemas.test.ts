@@ -15,7 +15,7 @@ const validLab = {
   longitude: 110.4381,
   radiusM: 50,
   gracePeriodMin: 10,
-  fineAmountIdr: 5000,
+  fineAmountIdr: 10000,
 };
 
 function fieldErrorsOf(fn: () => unknown) {
@@ -54,6 +54,14 @@ describe('lab schemas', () => {
     expect(Object.keys(errors).sort()).toEqual(['fineAmountIdr', 'gracePeriodMin', 'latitude', 'radiusM']);
     expect(fieldErrorsOf(() => parseBody(createLabSchema, { ...validLab, fineAmountIdr: 2500.5 })).fineAmountIdr).toBeDefined();
     expect(fieldErrorsOf(() => parseBody(createLabSchema, { ...validLab, fineAmountIdr: 1_000_001 })).fineAmountIdr).toBeDefined();
+  });
+
+  it('fine minimum is Rp10.000 (D-036) on create and update', () => {
+    expect(fieldErrorsOf(() => parseBody(createLabSchema, { ...validLab, fineAmountIdr: 9999 })).fineAmountIdr).toBeDefined();
+    expect(parseBody(createLabSchema, { ...validLab, fineAmountIdr: 10_000 }).fineAmountIdr).toBe(10_000);
+    expect(parseBody(createLabSchema, { ...validLab, fineAmountIdr: 1_000_000 }).fineAmountIdr).toBe(1_000_000);
+    expect(fieldErrorsOf(() => parseBody(updateLabSchema, { fineAmountIdr: 9999 })).fineAmountIdr).toBeDefined();
+    expect(parseBody(updateLabSchema, { fineAmountIdr: 10_000 }).fineAmountIdr).toBe(10_000);
   });
 
   it('does not allow changing code or course on update, nor an empty update', () => {

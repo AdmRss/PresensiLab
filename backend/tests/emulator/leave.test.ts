@@ -215,7 +215,8 @@ describe('POST /leave/:id/decision (LEA-003/004)', () => {
         expect(approve.status).toBe(409);
       }
     }
-  });
+    // Three rounds of contended transactions; the emulator's lock waits make this slow under load.
+  }, 60_000);
 });
 
 describe('AI analysis (LEA-002): supporting information only', () => {

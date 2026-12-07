@@ -135,6 +135,8 @@ describe('lab row states', () => {
     expect(classify(labFields({ radius_m: '49' })).errorCode).toBe('RADIUS_INVALID');
     expect(classify(labFields({ grace_period_min: '61' })).errorCode).toBe('GRACE_INVALID');
     expect(classify(labFields({ fine_amount_idr: '0' })).errorCode).toBe('FINE_INVALID');
+    expect(classify(labFields({ fine_amount_idr: '9.999' })).errorCode).toBe('FINE_INVALID');
+    expect(classify(labFields({ fine_amount_idr: '10000' })).state).toBe('valid');
     expect(classify(labFields({ latitude: '91' })).errorCode).toBe('LAT_INVALID');
     expect(classify(labFields({ longitude: 'abc' })).errorCode).toBe('LNG_INVALID');
     expect(classify(labFields({ kode_lab: 'a b' })).errorCode).toBe('CODE_INVALID');
