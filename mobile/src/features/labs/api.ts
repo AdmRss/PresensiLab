@@ -54,3 +54,17 @@ export const transferStudent = (
     { targetLabId, reason },
     options,
   );
+
+// LAB-004 / D-037: Asprak transfer (assignment ID {labId}_{uid}).
+export const transferAssistant = (
+  options: CommandOptions,
+  assignmentId: string,
+  targetLabId: string,
+  reason: string,
+) =>
+  apiCommand<Member>(
+    'POST',
+    `/assignments/${encodeURIComponent(assignmentId)}/transfer`,
+    { targetLabId, reason },
+    options,
+  );

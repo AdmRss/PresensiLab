@@ -11,7 +11,7 @@ import { messageFor } from '@/lib/errorMessages';
 import { useCommand } from '@/lib/useCommand';
 import { colors, spacing, typography } from '@/theme/tokens';
 
-import { archiveLab, insertAssistant, insertStudent, transferStudent } from './api';
+import { archiveLab, insertAssistant, insertStudent, transferAssistant, transferStudent } from './api';
 import type { InsertResult, Lab, Member } from './types';
 
 // Sheets are mounted only while open, so each opening starts with fresh state.
@@ -86,14 +86,17 @@ export function InsertSheet({
   );
 }
 
-// LAB-003 transfer to another lab of the same course (prospective; history untouched).
+// LAB-003 Praktikan / LAB-004 Asprak transfer to another lab of the same course (prospective;
+// history untouched).
 export function TransferSheet({
+  kind = 'student',
   member,
   labs,
   visible,
   onClose,
   onDone,
 }: {
+  kind?: 'student' | 'assistant';
   member: Member | null;
   labs: Lab[];
   visible: boolean;
@@ -103,7 +106,7 @@ export function TransferSheet({
   const [targetId, setTargetId] = useState<string | null>(null);
   const [reason, setReason] = useState('');
   const [touched, setTouched] = useState(false);
-  const command = useCommand(transferStudent);
+  const command = useCommand(kind === 'assistant' ? transferAssistant : transferStudent);
   const targets = labs.filter((l) => !l.archived && l.id !== member?.labId);
   const errors = {
     target: targetId ? undefined : 'Pilih lab tujuan.',
@@ -120,7 +123,7 @@ export function TransferSheet({
   return (
     <BottomSheet
       visible={visible}
-      title="Pindahkan Praktikan"
+      title={kind === 'assistant' ? 'Pindahkan Asprak' : 'Pindahkan Praktikan'}
       onClose={onClose}
       dismissable={!command.running}
       actions={
@@ -138,7 +141,9 @@ export function TransferSheet({
       <Text style={[typography.labelLg, styles.ink]}>{member?.name}</Text>
       <Text style={[typography.monoSm, styles.secondary]}>NIM {member?.nim}</Text>
       <Text style={[typography.bodyMd, styles.secondary]}>
-        Berlaku untuk sesi berikutnya. Riwayat presensi, izin dan denda tetap di lab lama.
+        {kind === 'assistant'
+          ? 'Akses Asprak pindah ke lab tujuan. Sesi dan riwayat lab lama tidak berubah.'
+          : 'Berlaku untuk sesi berikutnya. Riwayat presensi, izin dan denda tetap di lab lama.'}
       </Text>
       <Text style={[typography.labelLg, styles.ink]}>Lab tujuan</Text>
       {targets.length === 0 ? (

@@ -11,6 +11,7 @@ import {
   activeAssistantAssignmentsInCourse,
   assistantAssignmentRef,
   leaveRequestsInLab,
+  sessionsListingAsprak,
   studentMembershipRef,
   toMembership,
   type Membership,
@@ -163,5 +164,83 @@ export async function transferStudent(
       details: { fromLabId: membership.labId, toLabId: targetLab.id, uid: membership.uid },
     });
     return { ...membership, labId: targetLab.id };
+  });
+}
+
+// LAB-004 / D-037: prospective Asprak transfer within one course. The source assignment is
+// ended and the target assignment created (or reactivated) in one transaction; sessions,
+// attendance and leave keep their labId and assignedAsprakUids. Session control follows the
+// current assignment (requireLabAssistant, rules assistsLab), so access moves with it.
+// Refused while the Asprak is listed on an unfinished, non-archived session of the old lab
+// (owner rule): those sessions would otherwise be left without their Asprak.
+export async function transferAssistant(
+  db: Firestore,
+  clock: Clock,
+  actor: Actor,
+  assignmentId: string,
+  input: TransferInput,
+): Promise<Membership> {
+  const ref = db.doc(`assistant_assignments/${assignmentId}`);
+  const auditRef = newAuditRef(db);
+  return db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists || snap.get('active') !== true) throw notFound('Assignment');
+    const assignment = toMembership(snap);
+    await requireCourseManager(db, tx, assignment.courseId, actor.uid);
+
+    const target = await tx.get(labRef(db, input.targetLabId));
+    if (!target.exists) throw notFound('Target lab');
+    const targetLab = toLab(target);
+    if (targetLab.courseId !== assignment.courseId) throw unprocessable('DIFFERENT_COURSE', 'Target lab is in another course');
+    if (targetLab.archived) throw conflict('LAB_ARCHIVED', 'Target lab is archived');
+    if (targetLab.id === assignment.labId) throw conflict('SAME_LAB', 'Asprak is already in this lab');
+
+    const targetRef = assistantAssignmentRef(db, targetLab.id, assignment.uid);
+    const [targetSnap, studentInCourse, sessions] = await Promise.all([
+      tx.get(targetRef),
+      tx.get(studentMembershipRef(db, assignment.courseId, assignment.uid)),
+      tx.get(sessionsListingAsprak(db, assignment.uid)),
+    ]);
+    if (targetSnap.exists && targetSnap.get('active') === true) {
+      throw conflict('ALREADY_ASSIGNED', 'Asprak is already assigned to the target lab');
+    }
+    if (studentInCourse.exists && studentInCourse.get('active') === true) {
+      throw conflict('ROLE_CONFLICT', 'Account is a Praktikan in this course');
+    }
+    const now = clock.now().getTime();
+    const unfinished = sessions.docs.some((doc) => {
+      const end = doc.get('endAt') as Timestamp | undefined;
+      return doc.get('labId') === assignment.labId && doc.get('archived') !== true && end !== undefined && end.toMillis() > now;
+    });
+    if (unfinished) {
+      throw conflict('ASPRAK_HAS_FUTURE_SESSIONS', 'Asprak is listed on an unfinished session in the current lab');
+    }
+
+    const stamp = FieldValue.serverTimestamp();
+    tx.update(ref, { active: false, transferredTo: targetLab.id, endedAt: stamp, updatedAt: stamp });
+    const moved = {
+      courseId: assignment.courseId,
+      labId: targetLab.id,
+      uid: assignment.uid,
+      active: true,
+      name: assignment.name,
+      nim: assignment.nim,
+    };
+    tx.set(targetRef, {
+      ...moved,
+      assignedBy: actor.uid,
+      transferredFrom: assignment.labId,
+      ...(targetSnap.exists ? {} : { createdAt: stamp }),
+      updatedAt: stamp,
+    }, { merge: true });
+    writeAudit(tx, auditRef, {
+      actorUid: actor.uid,
+      action: 'assistant.transfer',
+      targetId: targetRef.id,
+      courseId: assignment.courseId,
+      reason: input.reason,
+      details: { fromLabId: assignment.labId, toLabId: targetLab.id, uid: assignment.uid, fromAssignmentId: assignmentId },
+    });
+    return { id: targetRef.id, ...moved };
   });
 }

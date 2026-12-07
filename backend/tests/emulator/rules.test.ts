@@ -47,6 +47,9 @@ beforeAll(async () => {
     await setDoc(doc(db, 'labs/lab2'), { courseId: C1, code: 'C3', name: 'Lab C3', archived: false });
     await setDoc(doc(db, 'assistant_assignments/lab2_asprak2'), { courseId: C1, labId: 'lab2', uid: 'asprak2', active: true, name: 'Dodi', nim: '004' });
     await setDoc(doc(db, 'assistant_assignments/lab1_formerasprak'), { courseId: C1, labId: 'lab1', uid: 'formerasprak', active: false, name: 'Eko', nim: '005' });
+    // LAB-004: an Asprak transferred from lab1 to lab2 (old assignment ended, new one active).
+    await setDoc(doc(db, 'assistant_assignments/lab1_movedasprak'), { courseId: C1, labId: 'lab1', uid: 'movedasprak', active: false, transferredTo: 'lab2', name: 'Sari', nim: '006' });
+    await setDoc(doc(db, 'assistant_assignments/lab2_movedasprak'), { courseId: C1, labId: 'lab2', uid: 'movedasprak', active: true, transferredFrom: 'lab1', name: 'Sari', nim: '006' });
     await setDoc(doc(db, 'sessions/s1'), { courseId: C1, labId: 'lab1', title: 'P1', status: 'open', archived: false, localDate: '2030-03-04' });
     const record = (uid: string, extra: Record<string, unknown> = {}) => ({ sessionId: 's1', courseId: C1, labId: 'lab1', uid, ...extra });
     await setDoc(doc(db, 'attendance/s1_praktikan'), record('praktikan', { status: 'on_time' }));
@@ -129,6 +132,10 @@ describe('student_memberships (Asprak roster)', () => {
   it('the Asprak of the lab can list its members', () => assertSucceeds(roster('asprak', 'lab1')));
   it('an Asprak of another lab cannot', () => assertFails(roster('asprak2', 'lab1')));
   it('a revoked Asprak cannot', () => assertFails(roster('formerasprak', 'lab1')));
+  it('a transferred Asprak reads the new lab only (LAB-004)', async () => {
+    await assertFails(roster('movedasprak', 'lab1'));
+    await assertSucceeds(roster('movedasprak', 'lab2'));
+  });
 });
 
 describe('attendance', () => {

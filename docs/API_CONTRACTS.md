@@ -23,6 +23,7 @@ Version 0.2 (deadline profile) | 2026-12-05. These are the app's own contracts, 
 | POST /labs/:labId/students | Aslab of course | nim, update (bool) → membership, or 409 `CONFLICT_OTHER_LAB` / 422 `ACCOUNT_NOT_FOUND` | LAB-002 |
 | POST /labs/:labId/assistants | Aslab of course | nim, update → assignment (grants Asprak scope for that lab) | LAB-002, AUTH-003 |
 | POST /memberships/:membershipId/transfer | Aslab of course | targetLabId, reason; same course only | LAB-003 |
+| POST /assignments/:assignmentId/transfer | Aslab of course | targetLabId, reason; same course only; ends the source assignment and creates/reactivates `{targetLabId}_{uid}`; 409 `ASPRAK_HAS_FUTURE_SESSIONS` while the Asprak is listed on an unfinished, non-archived session of the old lab, 409 `ALREADY_ASSIGNED` | LAB-004, D-037 |
 | POST /imports | Aslab of course | type, courseId, labId?, filename, rows (parsed in app) → jobId, validated rows | IMP-001/002/003 |
 | PATCH /imports/:jobId/rows/:rowId | Job owner | edited fields, selected, action → revalidated row | IMP-002 |
 | POST /imports/:jobId/recheck | Job owner | rowIds? → revalidated waiting rows | IMP-004 |
@@ -43,7 +44,7 @@ Version 0.2 (deadline profile) | 2026-12-05. These are the app's own contracts, 
 | PUT /devices/token | Owner | token, platform | NOT-003 |
 | DELETE /devices/token | Owner | token | NOT-003 |
 
-Not built in this release: QR token, semester session import, Asprak transfer, manual attendance, dashboard aggregation endpoint (the app aggregates scoped queries), operator reconciliation route. CSV templates are static files in the app.
+Not built in this release: QR token, semester session import, manual attendance, dashboard aggregation endpoint (the app aggregates scoped queries), operator reconciliation route. CSV templates are static files in the app.
 
 ## 3. Key payloads and behaviour
 

@@ -5,6 +5,7 @@ export type AuditAction =
   | 'student.insert'
   | 'assistant.assign'
   | 'membership.transfer'
+  | 'assistant.transfer'
   | 'lab.archive'
   | 'session.archive'
   | 'session.reopen'

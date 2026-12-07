@@ -23,7 +23,10 @@ const messages: Record<string, string> = {
   CONFLICT_OTHER_LAB: 'Praktikan ini sudah terdaftar di lab lain. Gunakan Pindahkan.',
   ROLE_CONFLICT:
     'Di mata kuliah yang sama, satu orang tidak boleh menjadi Praktikan sekaligus Asprak.',
-  SAME_LAB: 'Praktikan sudah berada di lab tujuan.',
+  SAME_LAB: 'Sudah berada di lab tujuan.',
+  ALREADY_ASSIGNED: 'Asprak ini sudah ditugaskan di lab tujuan.',
+  ASPRAK_HAS_FUTURE_SESSIONS:
+    'Asprak masih tercatat di sesi yang belum selesai di lab lama. Arsipkan atau selesaikan sesi itu dulu.',
   DIFFERENT_COURSE: 'Lab tujuan berasal dari mata kuliah lain.',
   ACTIVE_LEAVE_IN_OLD_LAB:
     'Masih ada izin aktif untuk sesi mendatang di lab lama. Selesaikan dulu sebelum memindahkan.',

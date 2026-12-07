@@ -286,3 +286,112 @@ describe('POST /memberships/:id/transfer', () => {
     expect((await transfer()).status).toBe(200);
   });
 });
+
+describe('POST /assignments/:id/transfer (LAB-004, D-037)', () => {
+  const HOUR = 3_600_000;
+
+  async function asprakInLab(labId: string) {
+    const asprak = await registered('Rina Asprak');
+    const res = await request(app).post(`/api/v1/labs/${labId}/assistants`).set(bearer(aslab.idToken)).send({ nim: asprak.nim });
+    expect(res.status).toBe(201);
+    return { asprak, assignmentId: `${labId}_${asprak.uid}` };
+  }
+
+  // A session fixture of the old lab listing the Asprak.
+  async function sessionOf(labId: string, uid: string, startMs: number, extra: Record<string, unknown> = {}) {
+    const id = uniq('S');
+    await db.doc(`sessions/${id}`).set({
+      courseId,
+      labId,
+      title: 'Praktikum',
+      classLabel: 'A',
+      pertemuan: 1,
+      startAt: Timestamp.fromMillis(startMs),
+      endAt: Timestamp.fromMillis(startMs + 2 * HOUR),
+      localDate: '2026-12-07',
+      assignedAsprakUids: [uid],
+      status: 'scheduled',
+      archived: false,
+      firstOpenedAt: null,
+      closedAt: null,
+      policySnapshot: null,
+      ...extra,
+    });
+    return id;
+  }
+
+  const transfer = (token: string, assignmentId: string, targetLabId: string) =>
+    request(app).post(`/api/v1/assignments/${assignmentId}/transfer`).set(bearer(token)).send({ targetLabId, reason: 'Rotasi Asprak' });
+
+  it('moves the assignment atomically, audited; access follows it; history and sessions unchanged', async () => {
+    const lab1 = await createLab(aslab.idToken);
+    const lab2 = await createLab(aslab.idToken);
+    const { asprak, assignmentId } = await asprakInLab(lab1.id);
+    const pastSession = await sessionOf(lab1.id, asprak.uid, Date.now() - 5 * HOUR, { status: 'closed' });
+    await db.doc(`attendance/${pastSession}_X`).set({ sessionId: pastSession, labId: lab1.id, status: 'on_time' });
+
+    const res = await transfer(aslab.idToken, assignmentId, lab2.id);
+    expect(res.status).toBe(200);
+    const newId = `${lab2.id}_${asprak.uid}`;
+    expect(res.body.data).toMatchObject({ id: newId, labId: lab2.id, active: true });
+    expect((await db.doc(`assistant_assignments/${assignmentId}`).get()).data()).toMatchObject({ active: false, transferredTo: lab2.id });
+    expect((await db.doc(`assistant_assignments/${newId}`).get()).data()).toMatchObject({ active: true, transferredFrom: lab1.id, courseId });
+
+    // History untouched (AC03): the old session and its records keep their lab and Asprak.
+    const old = (await db.doc(`sessions/${pastSession}`).get()).data();
+    expect(old).toMatchObject({ labId: lab1.id, assignedAsprakUids: [asprak.uid] });
+    expect((await db.doc(`attendance/${pastSession}_X`).get()).get('labId')).toBe(lab1.id);
+    const audits = await db.collection('audit_logs').where('targetId', '==', newId).where('action', '==', 'assistant.transfer').get();
+    expect(audits.size).toBe(1);
+    expect(audits.docs[0]?.get('details')).toMatchObject({ fromLabId: lab1.id, toLabId: lab2.id, uid: asprak.uid });
+
+    // Future access follows the assignment (AC02).
+    const oldLabSession = await sessionOf(lab1.id, 'someone-else', Date.now() + HOUR);
+    expect((await request(app).post(`/api/v1/sessions/${oldLabSession}/open`).set(bearer(asprak.idToken)).send({})).status).toBe(403);
+    const day = new Date(Date.now() + 2 * 86_400_000);
+    const start = new Date(Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate(), 1, 0)); // 08.00 WIB
+    const created = await request(app)
+      .post('/api/v1/sessions')
+      .set(bearer(asprak.idToken))
+      .send({ labId: lab2.id, title: 'Praktikum', classLabel: 'A', startAt: start.toISOString(), endAt: new Date(start.getTime() + HOUR).toISOString() });
+    expect(created.status).toBe(201);
+  });
+
+  it('is blocked while the Asprak is listed on an unfinished session of the old lab', async () => {
+    const lab1 = await createLab(aslab.idToken);
+    const lab2 = await createLab(aslab.idToken);
+    const { asprak, assignmentId } = await asprakInLab(lab1.id);
+    await sessionOf(lab1.id, asprak.uid, Date.now() - 6 * HOUR); // ended: does not block
+    await sessionOf(lab2.id, asprak.uid, Date.now() + HOUR); // another lab: does not block here
+
+    const future = await sessionOf(lab1.id, asprak.uid, Date.now() + HOUR);
+    const blocked = await transfer(aslab.idToken, assignmentId, lab2.id);
+    expect(blocked.status).toBe(409);
+    expect(blocked.body.error.code).toBe('ASPRAK_HAS_FUTURE_SESSIONS');
+
+    await db.doc(`sessions/${future}`).update({ archived: true });
+    const open = await sessionOf(lab1.id, asprak.uid, Date.now() - HOUR, { status: 'open' }); // running now
+    expect((await transfer(aslab.idToken, assignmentId, lab2.id)).body.error.code).toBe('ASPRAK_HAS_FUTURE_SESSIONS');
+
+    await db.doc(`sessions/${open}`).update({ endAt: Timestamp.fromMillis(Date.now() - 60_000), status: 'closed' });
+    expect((await transfer(aslab.idToken, assignmentId, lab2.id)).status).toBe(200);
+  });
+
+  it('rejects same lab, already assigned, another course, archived target and out-of-scope Aslab', async () => {
+    const lab1 = await createLab(aslab.idToken);
+    const lab2 = await createLab(aslab.idToken);
+    const archivedLab = await createLab(aslab.idToken);
+    await request(app).post(`/api/v1/labs/${archivedLab.id}/archive`).set(bearer(aslab.idToken)).send({ reason: 'Ditutup' });
+    const foreignLab = await createLab(aslabOther.idToken, otherCourseId);
+    const { asprak, assignmentId } = await asprakInLab(lab1.id);
+    await request(app).post(`/api/v1/labs/${lab2.id}/assistants`).set(bearer(aslab.idToken)).send({ nim: asprak.nim });
+
+    expect((await transfer(aslab.idToken, assignmentId, lab1.id)).body.error.code).toBe('SAME_LAB');
+    expect((await transfer(aslab.idToken, assignmentId, lab2.id)).body.error.code).toBe('ALREADY_ASSIGNED');
+    expect((await transfer(aslab.idToken, assignmentId, foreignLab.id)).body.error.code).toBe('DIFFERENT_COURSE');
+    expect((await transfer(aslab.idToken, assignmentId, archivedLab.id)).body.error.code).toBe('LAB_ARCHIVED');
+    expect((await transfer(aslabOther.idToken, assignmentId, foreignLab.id)).status).toBe(403); // AC04
+    expect((await transfer(asprak.idToken, assignmentId, lab2.id)).status).toBe(403);
+    expect((await transfer(aslab.idToken, 'missing_assignment', lab2.id)).status).toBe(404);
+  });
+});

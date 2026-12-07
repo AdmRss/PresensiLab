@@ -32,6 +32,7 @@ export default function LabDetailScreen() {
 
   const [sheet, setSheet] = useState<'student' | 'assistant' | 'archive' | null>(null);
   const [transferring, setTransferring] = useState<Member | null>(null);
+  const [movingAsprak, setMovingAsprak] = useState<Member | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [linkHandled, setLinkHandled] = useState<string | null>(null);
   const linked =
@@ -136,9 +137,17 @@ export default function LabDetailScreen() {
                 title={m.name}
                 subtitle={`NIM ${m.nim}`}
                 left={<Avatar name={m.name} tint={colors.highlightTint} />}
+                chevron={!lab.archived}
+                onPress={lab.archived ? undefined : () => setMovingAsprak(m)}
+                accessibilityLabel={`${m.name}, pindahkan`}
               />
             ))}
           </ListContainer>
+        ) : null}
+        {assistants.data.length > 0 && !lab.archived ? (
+          <Text style={[typography.bodyMd, styles.secondary]}>
+            Ketuk nama Asprak untuk memindahkannya ke lab lain.
+          </Text>
         ) : null}
       </Section>
 
@@ -202,6 +211,19 @@ export default function LabDetailScreen() {
       ) : null}
       {sheet === 'archive' ? (
         <ArchiveSheet lab={lab} visible onClose={() => setSheet(null)} />
+      ) : null}
+      {movingAsprak ? (
+        <TransferSheet
+          kind="assistant"
+          member={movingAsprak}
+          labs={courseLabs.data}
+          visible
+          onClose={() => setMovingAsprak(null)}
+          onDone={(target) => {
+            setNotice(`${movingAsprak.name} dipindahkan ke ${target.name}.`);
+            setMovingAsprak(null);
+          }}
+        />
       ) : null}
       {transferMember ? (
         <TransferSheet

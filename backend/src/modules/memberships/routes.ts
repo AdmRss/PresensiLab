@@ -4,7 +4,7 @@ import type { AppDeps } from '../../lib/deps';
 import { getActor } from '../../middleware/auth';
 import { parseBody } from '../../middleware/validate';
 import { insertByNimSchema, transferSchema } from './schemas';
-import { insertAssistant, insertStudent, transferStudent } from './service';
+import { insertAssistant, insertStudent, transferAssistant, transferStudent } from './service';
 
 export function membershipRoutes(deps: AppDeps) {
   const router = Router();
@@ -24,6 +24,12 @@ export function membershipRoutes(deps: AppDeps) {
   router.post('/memberships/:membershipId/transfer', async (req, res) => {
     const input = parseBody(transferSchema, req.body);
     res.json({ data: await transferStudent(deps.db(), deps.clock, getActor(req), req.params.membershipId, input) });
+  });
+
+  // LAB-004 / D-037: Asprak transfer between labs of the same course.
+  router.post('/assignments/:assignmentId/transfer', async (req, res) => {
+    const input = parseBody(transferSchema, req.body);
+    res.json({ data: await transferAssistant(deps.db(), deps.clock, getActor(req), req.params.assignmentId, input) });
   });
 
   return router;

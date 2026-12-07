@@ -1,7 +1,7 @@
 # QA report: P0 and P1 requirements
 
 **Date:** 7 Dec 2026 · **Baseline:** slices 01–12 on `main` (last code commit `957c72e`, before this report)
-**Scope:** every P0 and P1 requirement in [REQUIREMENTS.md](REQUIREMENTS.md). P2 and Blocked-tier items (LAB-004, SCH-003, ATT-006, ATT-007) are out of scope.
+**Scope:** every P0 and P1 requirement in [REQUIREMENTS.md](REQUIREMENTS.md), plus LAB-004 (P2, built in slice 13 because the PDF asks for it, D-037). Other P2 and Blocked-tier items (SCH-003, ATT-006, ATT-007) are out of scope.
 
 ## How to read this
 
@@ -31,6 +31,7 @@ Test locations:
 | LAB-001 | P0 | pass | `api.test.ts` (labs create/edit/archive, code index); unit `schemas.test.ts`; mobile `labFormModel.test.ts` | |
 | LAB-002 | P0 | pass | `api.test.ts` ("single insert (Praktikan and Asprak)", "Asprak lifecycle action") | |
 | LAB-003 | P0 | pass | `api.test.ts` (POST /memberships/:id/transfer); `sessions.test.ts` ("Praktikan transfer is prospective") | |
+| LAB-004 | P2 | pass (automated only) | `api.test.ts` ("POST /assignments/:id/transfer (LAB-004, D-037)": atomic move, audit, old-lab session → 403, new-lab session allowed, history unchanged, unfinished-session block, other course → 403); `rules.test.ts` (transferred Asprak reads the new lab only) | Built in slice 13 (D-037). **Not yet checked manually**: becomes pass once the owner has run it on the emulator. |
 | LAB-005 | P0 | pass | unit `schemas.test.ts` (radius ≥ 50, grace 0–60); `api.test.ts` | |
 | LAB-006 | P1 | pass | unit `schemas.test.ts` (Rp10.000–Rp1.000.000, D-036); `api.test.ts` (edit below minimum → 400); `sessions.test.ts` (fine snapshot at first open) | Minimum Rp10.000 per D-036 (V-004 partly resolved). Duitku per-channel expiry limits unverified. Labs created before D-036 keep stored amounts. |
 | IMP-001 | P0 | pass | mobile `imports.test.ts` (template headers); emulator `imports.test.ts` (lab, Praktikan, Asprak imports) | "Unduh template" uses the Android share sheet; what the user can save to depends on installed apps. |
@@ -70,11 +71,11 @@ Test locations:
 | DATA-002 | P1 | pass | `sessions.test.ts` (policy snapshot; history unchanged by transfer and lab edits); audit entries asserted in `api.test.ts` / `imports.test.ts` | |
 | ENV-001 | P0 | pass | unit `config.test.ts` (server refuses to start in production with a mock payment/AI adapter) | Spark plan only (Auth, Firestore, FCM). Backend runs on the owner's laptop via ngrok (D-027). |
 
-**Totals (44 rows):**
+**Totals (45 rows):**
 
 | Status | Count | Requirements |
 |---|---|---|
-| pass | 40 | all others |
+| pass | 41 | all others (LAB-004 on automated evidence only, see its row) |
 | pass-manual | 3 | ATT-001, MAP-001, UX-001 |
 | blocked | 1 | LEA-002 |
 | deferred | 0 | — |
@@ -89,7 +90,7 @@ Test locations:
 6. **Hosting:** backend availability depends on the owner's laptop and the ngrok static domain (D-027).
 7. **Test tooling:**
    - The emulator race test "approval racing a check-in" needed a 60 s timeout under full-suite load.
-   - The first `npm run test:emulator` after a unit run sometimes fails to load every file ("no tests"); a rerun passes. This is tooling (see `vitest.emulator.config.mts`), not product behaviour.
+   - `npm run test:emulator` sometimes failed to load every file ("Vitest failed to find the runner", "no tests"). Root cause found in slice 13: on Windows, when the shell's working directory has a lowercase drive letter (`d:\PresensiLab\backend`), Vitest normalizes it to `D:/` and loads itself twice. Run the suite from a working directory with an uppercase drive letter (e.g. PowerShell `Set-Location 'D:\PresensiLab\backend'`). This is tooling, not product behaviour.
 
 ## UX-001-AC04/AC05 audit (slice 11)
 
