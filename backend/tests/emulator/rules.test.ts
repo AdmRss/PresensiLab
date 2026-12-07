@@ -7,7 +7,7 @@ import {
   initializeTestEnvironment,
   type RulesTestEnvironment,
 } from '@firebase/rules-unit-testing';
-import { collection, deleteDoc, doc, getDoc, getDocs, query, setDoc, where } from 'firebase/firestore';
+import { collection, deleteDoc, doc, getDoc, getDocs, query, setDoc, Timestamp, where } from 'firebase/firestore';
 import { afterAll, beforeAll, describe, it } from 'vitest';
 
 import { assertEmulator, PROJECT_ID } from './helpers';
@@ -56,6 +56,9 @@ beforeAll(async () => {
     await setDoc(doc(db, 'leave_requests/s1_other'), record('other', { status: 'pending', reason: 'Acara keluarga', aiStatus: 'completed' }));
     await setDoc(doc(db, 'fines/s1_paid'), record('paid', { amountIdr: 5000, status: 'paid', name: 'Fajar', nim: '006' }));
     await setDoc(doc(db, 'payments/PLORDER1'), { fineId: 's1_other', uid: 'other', courseId: C1, labId: 'lab1', amountIdr: 5000, state: 'pending' });
+    // Imports slice: one staged job of the Aslab of C1.
+    await setDoc(doc(db, 'import_jobs/job1'), { ownerUid: 'aslab', courseId: C1, type: 'students', filename: 'p.csv', state: 'open' });
+    await setDoc(doc(db, 'import_jobs/job1/rows/1'), { courseId: C1, rowNumber: 1, fields: { nim: '001' }, validationStatus: 'valid' });
   });
 });
 
@@ -238,4 +241,45 @@ describe('device tokens (NOT-003: only through PUT/DELETE /devices/token)', () =
   });
   it('another user cannot take the token over by writing it', () =>
     assertFails(setDoc(doc(as('other'), tokenPath), { uid: 'other', platform: 'android' })));
+});
+
+describe('import jobs (IMP-002 review list)', () => {
+  const jobs = (uid: string, courseId = C1) => getDocs(query(collection(as(uid), 'import_jobs'), where('courseId', '==', courseId)));
+  const rows = (uid: string, courseId = C1) =>
+    getDocs(query(collection(as(uid), 'import_jobs/job1/rows'), where('courseId', '==', courseId)));
+
+  it('the Aslab of the course lists jobs and the rows of a job', async () => {
+    await assertSucceeds(jobs('aslab'));
+    await assertSucceeds(rows('aslab'));
+    await assertSucceeds(getDoc(doc(as('aslab'), 'import_jobs/job1')));
+  });
+  it('the Aslab of another course, a revoked Aslab, an Asprak and a Praktikan cannot', async () => {
+    await assertFails(jobs('aslab2'));
+    await assertFails(rows('aslab2'));
+    await assertFails(getDoc(doc(as('formeraslab'), 'import_jobs/job1')));
+    await assertFails(rows('asprak'));
+    await assertFails(getDoc(doc(as('praktikan'), 'import_jobs/job1/rows/1')));
+  });
+  it('a row query without the courseId filter is denied', () => assertFails(getDocs(collection(as('aslab'), 'import_jobs/job1/rows'))));
+  it('nobody writes staging directly, not even the owner', async () => {
+    await assertFails(setDoc(doc(as('aslab'), 'import_jobs/job1/rows/1'), { courseId: C1, validationStatus: 'valid', commitStatus: 'committed' }));
+    await assertFails(setDoc(doc(as('aslab'), 'import_jobs/job2'), { ownerUid: 'aslab', courseId: C1 }));
+  });
+});
+
+describe('Aslab dashboard (DASH-001/002, date-bounded scoped queries)', () => {
+  const from = Timestamp.fromDate(new Date('2030-03-03T17:00:00Z'));
+  const to = Timestamp.fromDate(new Date('2030-03-10T17:00:00Z'));
+  const ranged = (uid: string, coll: string, field: string) =>
+    getDocs(query(collection(as(uid), coll), where('courseId', '==', C1), where(field, '>=', from), where(field, '<', to)));
+
+  it('the Aslab of the course reads sessions, attendance and paid fines of a period', async () => {
+    await assertSucceeds(ranged('aslab', 'sessions', 'startAt'));
+    await assertSucceeds(ranged('aslab', 'attendance', 'sessionStartAt'));
+    await assertSucceeds(ranged('aslab', 'fines', 'paidAt'));
+  });
+  it('an Aslab of another course cannot read attendance or fines of this course', async () => {
+    await assertFails(ranged('aslab2', 'attendance', 'sessionStartAt'));
+    await assertFails(ranged('aslab2', 'fines', 'paidAt'));
+  });
 });

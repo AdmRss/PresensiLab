@@ -21,7 +21,8 @@ import { border, colors, radius, spacing, typography } from '@/theme/tokens';
 // LAB-001/002/003/005 detail: policy, Praktikan and Asprak lists (live), single insert,
 // transfer and archive. Lists change only when the server has committed (Firestore listener).
 export default function LabDetailScreen() {
-  const { labId } = useLocalSearchParams<{ labId: string }>();
+  // `transfer` (membership ID) comes from an import row in another lab: open its transfer sheet.
+  const { labId, transfer } = useLocalSearchParams<{ labId: string; transfer?: string }>();
   const { data: lab, loading, error } = useLab(labId);
   const students = useLabRoster('student_memberships', lab?.courseId, lab?.id);
   const assistants = useLabRoster('assistant_assignments', lab?.courseId, lab?.id);
@@ -32,6 +33,16 @@ export default function LabDetailScreen() {
   const [sheet, setSheet] = useState<'student' | 'assistant' | 'archive' | null>(null);
   const [transferring, setTransferring] = useState<Member | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [linkHandled, setLinkHandled] = useState<string | null>(null);
+  const linked =
+    transfer && transfer !== linkHandled && !lab?.archived
+      ? (students.data.find((m) => m.id === transfer) ?? null)
+      : null;
+  const transferMember = transferring ?? linked;
+  const closeTransfer = () => {
+    setTransferring(null);
+    if (transfer) setLinkHandled(transfer);
+  };
 
   if (loading) {
     return (
@@ -192,15 +203,15 @@ export default function LabDetailScreen() {
       {sheet === 'archive' ? (
         <ArchiveSheet lab={lab} visible onClose={() => setSheet(null)} />
       ) : null}
-      {transferring ? (
+      {transferMember ? (
         <TransferSheet
-          member={transferring}
+          member={transferMember}
           labs={courseLabs.data}
-          visible={transferring !== null}
-          onClose={() => setTransferring(null)}
+          visible
+          onClose={closeTransfer}
           onDone={(target) => {
-            setNotice(`${transferring?.name ?? 'Praktikan'} dipindahkan ke ${target.name}.`);
-            setTransferring(null);
+            setNotice(`${transferMember.name} dipindahkan ke ${target.name}.`);
+            closeTransfer();
           }}
         />
       ) : null}

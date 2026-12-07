@@ -122,7 +122,7 @@ Each component lives in `mobile/src/components/`. Reference screen in brackets.
 | **StatusChip** | See §3. |
 | **FilterChip** | Surface + ink border; selected = primary fill, white label. Height 36 visual / 48 hit. |
 | **SegmentedControl** | Surface container with ink border, padding 4; selected segment primary fill + ink border. Used for Hari / Minggu / Bulan. [aslab_dashboard] |
-| **DecisionToggle** | Joined buttons with ink borders. Options `Terima` / `Tolak`, plus `Perbarui` only for `already_exists` rows. Selected Terima = primary fill; selected Tolak = ink fill; selected Perbarui = highlightTint. Error rows: `Terima` disabled until the row validates. Waiting rows: whole toggle disabled. [aslab_tinjau_impor_praktikan] |
+| **DecisionToggle** | Joined buttons with ink borders. Options `Terima` / `Tolak`, plus `Perbarui` only for `already_exists` rows. Selected Terima = primary fill; selected Tolak = ink fill; selected Perbarui = highlightTint. Error rows: `Terima` disabled until the row validates. waiting_registration: Terima disabled; Tolak allowed (D-035). [aslab_tinjau_impor_praktikan] |
 | **ListContainer / ListRow** | Container: surface, ink border, radius 10, dashed ink dividers. Row: min height 48, padding 12, left avatar or row number, title labelLg, subtitle monoSm, right chip or chevron. |
 | **Avatar** | 36 dp circle, initials in monoSm, fill = tint of the person's current status. |
 | **ShortcutTile** | Square ≥ 76 dp, tint fill, ink border, radius 8, 22 dp icon + labelMd. Four per row. [praktikan_beranda] |

@@ -1,4 +1,4 @@
-import { FieldValue, Timestamp, type Firestore, type Transaction } from 'firebase-admin/firestore';
+import { FieldValue, Timestamp, type DocumentReference, type Firestore, type Transaction } from 'firebase-admin/firestore';
 
 import { newAuditRef, writeAudit } from '../../lib/audit';
 import type { Clock } from '../../lib/clock';
@@ -39,6 +39,38 @@ async function loadAccountByNim(db: Firestore, tx: Transaction, nim: string) {
   return { uid, name: user.get('name') as string, nim: user.get('nim') as string };
 }
 
+export type MembershipWrite = {
+  kind: 'student' | 'assistant';
+  ref: DocumentReference;
+  lab: { id: string; courseId: string };
+  account: { uid: string; name: string; nim: string };
+  actorUid: string;
+  existingActive: boolean;
+  auditRef: DocumentReference;
+  auditDetails?: Record<string, string | number | boolean | null>;
+};
+
+// The membership/assignment write shared by single insert (LAB-002) and CSV import (IMP-004).
+// The caller has already done every read and rule check inside the same transaction. An
+// existing active record is only refreshed (explicit update); a new one is audited.
+export function writeMembership(tx: Transaction, w: MembershipWrite): 'created' | 'updated' {
+  const now = FieldValue.serverTimestamp();
+  if (w.existingActive) {
+    tx.update(w.ref, { name: w.account.name, nim: w.account.nim, updatedAt: now });
+    return 'updated';
+  }
+  const doc = { courseId: w.lab.courseId, labId: w.lab.id, uid: w.account.uid, active: true, name: w.account.name, nim: w.account.nim };
+  tx.set(w.ref, { ...doc, [w.kind === 'student' ? 'addedBy' : 'assignedBy']: w.actorUid, createdAt: now, updatedAt: now });
+  writeAudit(tx, w.auditRef, {
+    actorUid: w.actorUid,
+    action: w.kind === 'student' ? 'student.insert' : 'assistant.assign',
+    targetId: w.ref.id,
+    courseId: w.lab.courseId,
+    details: { labId: w.lab.id, uid: w.account.uid, ...w.auditDetails },
+  });
+  return 'created';
+}
+
 // LAB-002: Aslab inserts one Praktikan into a managed lab. One active lab per course per
 // student ({courseId}_{uid}); a student in another lab must be transferred instead.
 export async function insertStudent(db: Firestore, actor: Actor, labId: string, input: InsertByNimInput): Promise<InsertResult> {
@@ -54,24 +86,14 @@ export async function insertStudent(db: Firestore, actor: Actor, labId: string, 
 
     if (!assistantInCourse.empty) throw conflict('ROLE_CONFLICT', 'Account is an Asprak in this course');
 
-    const now = FieldValue.serverTimestamp();
-    if (existing.exists && existing.get('active') === true) {
+    const active = existing.exists && existing.get('active') === true;
+    if (active) {
       if (existing.get('labId') !== lab.id) throw conflict('CONFLICT_OTHER_LAB', 'Student is in another lab; use transfer');
       if (!input.update) throw conflict('ALREADY_EXISTS', 'Student is already in this lab');
-      tx.update(ref, { name: account.name, nim: account.nim, updatedAt: now });
-      return { membership: { ...toMembership(existing), name: account.name, nim: account.nim }, result: 'updated' };
     }
-
+    const result = writeMembership(tx, { kind: 'student', ref, lab, account, actorUid: actor.uid, existingActive: active, auditRef });
     const membership = { courseId: lab.courseId, labId: lab.id, uid: account.uid, active: true, name: account.name, nim: account.nim };
-    tx.set(ref, { ...membership, addedBy: actor.uid, createdAt: now, updatedAt: now });
-    writeAudit(tx, auditRef, {
-      actorUid: actor.uid,
-      action: 'student.insert',
-      targetId: ref.id,
-      courseId: lab.courseId,
-      details: { labId: lab.id, uid: account.uid },
-    });
-    return { membership: { id: ref.id, ...membership }, result: 'created' };
+    return { membership: { id: ref.id, ...membership }, result };
   });
 }
 
@@ -89,23 +111,11 @@ export async function insertAssistant(db: Firestore, actor: Actor, labId: string
       throw conflict('ROLE_CONFLICT', 'Account is a Praktikan in this course');
     }
 
-    const now = FieldValue.serverTimestamp();
-    if (existing.exists && existing.get('active') === true) {
-      if (!input.update) throw conflict('ALREADY_EXISTS', 'Asprak is already assigned to this lab');
-      tx.update(ref, { name: account.name, nim: account.nim, updatedAt: now });
-      return { membership: { ...toMembership(existing), name: account.name, nim: account.nim }, result: 'updated' };
-    }
-
+    const active = existing.exists && existing.get('active') === true;
+    if (active && !input.update) throw conflict('ALREADY_EXISTS', 'Asprak is already assigned to this lab');
+    const result = writeMembership(tx, { kind: 'assistant', ref, lab, account, actorUid: actor.uid, existingActive: active, auditRef });
     const assignment = { courseId: lab.courseId, labId: lab.id, uid: account.uid, active: true, name: account.name, nim: account.nim };
-    tx.set(ref, { ...assignment, assignedBy: actor.uid, createdAt: now, updatedAt: now });
-    writeAudit(tx, auditRef, {
-      actorUid: actor.uid,
-      action: 'assistant.assign',
-      targetId: ref.id,
-      courseId: lab.courseId,
-      details: { labId: lab.id, uid: account.uid },
-    });
-    return { membership: { id: ref.id, ...assignment }, result: 'created' };
+    return { membership: { id: ref.id, ...assignment }, result };
   });
 }
 

@@ -333,3 +333,55 @@ describe('POST /sessions/:id/attendance (ATT-002/003/008, FIN-001)', () => {
     expect((await checkInAt(w.budi, id, 11 * MIN, 100)).body.error.code).toBe('OUTSIDE_RADIUS');
   });
 });
+
+describe('Praktikan transfer is prospective (LAB-003, A-007, A-016)', () => {
+  it('after a transfer: history and schedules unchanged, old lab refuses check-in, new lab accepts', async () => {
+    const w = await world();
+    const aslab = await signUp();
+    await db.doc(`course_managers/${w.courseId}_${aslab.uid}`).set({ courseId: w.courseId, uid: aslab.uid, active: true });
+    const labB = uniq('LAB');
+    await db.doc(`labs/${labB}`).set({
+      courseId: w.courseId, code: labB, name: 'Lab C3', locationLabel: 'Gedung C', latitude: LAT, longitude: LNG,
+      radiusM: 50, gracePeriodMin: 10, fineAmountIdr: 7000, archived: false,
+    });
+    await db.doc(`assistant_assignments/${labB}_${w.asprak.uid}`).set({ courseId: w.courseId, labId: labB, uid: w.asprak.uid, active: true, name: 'Citra', nim: 'A003' });
+
+    const s1 = await createSession(w, 0, 120 * MIN);
+    const s2 = await createSession(w, 130 * MIN, 250 * MIN);
+    clock.set(at(-24 * 60 * MIN));
+    const s3Res = await post('/sessions', w.asprak.idToken, sessionBody(labB, 260 * MIN, 380 * MIN));
+    expect(s3Res.status, JSON.stringify(s3Res.body)).toBe(201);
+    const s3 = s3Res.body.data.id as string;
+
+    // History in the old lab: a late check-in with its fine.
+    await openAt(w, s1);
+    expect((await checkInAt(w.ani, s1, 20 * MIN)).body.data.attendance.status).toBe('late');
+    clock.set(at(121 * MIN));
+    expect((await post(`/sessions/${s1}/close`, w.asprak.idToken)).status).toBe(200);
+    const sessionBefore = (await db.doc(`sessions/${s1}`).get()).data();
+
+    clock.set(at(125 * MIN));
+    const moved = await post(`/memberships/${w.courseId}_${w.ani.uid}/transfer`, aslab.idToken, { targetLabId: labB, reason: 'Bentrok jadwal' });
+    expect(moved.status, JSON.stringify(moved.body)).toBe(200);
+
+    // AC02/AC03: records and schedules keep their lab.
+    expect((await db.doc(`attendance/${s1}_${w.ani.uid}`).get()).get('labId')).toBe(w.labId);
+    expect((await db.doc(`fines/${s1}_${w.ani.uid}`).get()).data()).toMatchObject({ labId: w.labId, amountIdr: 5000, status: 'unpaid' });
+    expect((await db.doc(`sessions/${s1}`).get()).data()).toEqual(sessionBefore);
+    expect((await db.doc(`sessions/${s2}`).get()).get('labId')).toBe(w.labId);
+
+    // AC01: future eligibility follows the membership.
+    await openAt(w, s2, 125 * MIN);
+    const refused = await checkInAt(w.ani, s2, 131 * MIN);
+    expect(refused.status).toBe(403);
+    expect(refused.body.error.code).toBe('NOT_MEMBER');
+    expect((await checkInAt(w.budi, s2, 132 * MIN)).status).toBe(201);
+    clock.set(at(251 * MIN));
+    expect((await post(`/sessions/${s2}/close`, w.asprak.idToken)).status).toBe(200);
+
+    await openAt(w, s3, 255 * MIN);
+    const accepted = await checkInAt(w.ani, s3, 262 * MIN);
+    expect(accepted.status, JSON.stringify(accepted.body)).toBe(201);
+    expect(accepted.body.data.attendance.status).toBe('on_time');
+  });
+});

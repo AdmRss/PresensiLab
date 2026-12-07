@@ -27,6 +27,11 @@ const messages: Record<string, string> = {
   DIFFERENT_COURSE: 'Lab tujuan berasal dari mata kuliah lain.',
   ACTIVE_LEAVE_IN_OLD_LAB:
     'Masih ada izin aktif untuk sesi mendatang di lab lama. Selesaikan dulu sebelum memindahkan.',
+  // Imports
+  ACTION_NOT_ALLOWED: 'Pilihan ini tidak tersedia untuk status baris tersebut.',
+  ROW_CLOSED: 'Baris ini sudah disimpan atau ditolak.',
+  NOT_JOB_OWNER: 'Hanya Aslab yang mengunggah file ini yang bisa mengubahnya.',
+  ROWS_CHANGED: 'Baris berubah saat diperiksa. Coba lagi.',
   // Sessions
   SESSION_CONFLICT_LAB: 'Bentrok dengan sesi lain di lab ini pada jam yang sama.',
   SESSION_CONFLICT_ASPRAK: 'Bentrok dengan sesi lain yang kamu pegang pada jam yang sama.',

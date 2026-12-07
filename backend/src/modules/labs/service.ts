@@ -1,4 +1,4 @@
-import { FieldValue, type Firestore } from 'firebase-admin/firestore';
+import { FieldValue, type DocumentReference, type Firestore, type Transaction } from 'firebase-admin/firestore';
 
 import { newAuditRef, writeAudit } from '../../lib/audit';
 import { conflict, notFound } from '../../lib/errors';
@@ -21,12 +21,19 @@ export async function createLab(db: Firestore, actor: Actor, input: CreateLabInp
     if (!course.exists || course.get('archived') === true) throw notFound('Course');
     if (codeDoc.exists) throw conflict('LAB_CODE_TAKEN', 'Lab code already used');
 
-    const now = FieldValue.serverTimestamp();
-    const { courseId, code, ...fields } = input;
-    tx.create(ref, { courseId, code, ...fields, archived: false, createdBy: actor.uid, createdAt: now, updatedAt: now });
-    tx.create(codeRef, { labId: ref.id, createdAt: now });
-    return { id: ref.id, courseId, code, ...fields, archived: false };
+    return writeNewLab(tx, ref, input, actor.uid);
   });
+}
+
+// The lab + code-index write shared by POST /labs and CSV import. The caller has checked scope,
+// the course and that the code is free inside the same transaction; `ref` was generated before
+// the transaction. tx.create fails if the code index already exists, so a retry never duplicates.
+export function writeNewLab(tx: Transaction, ref: DocumentReference, input: CreateLabInput, actorUid: string): Lab {
+  const now = FieldValue.serverTimestamp();
+  const { courseId, code, ...fields } = input;
+  tx.create(ref, { courseId, code, ...fields, archived: false, createdBy: actorUid, createdAt: now, updatedAt: now });
+  tx.create(labCodeIndexRef(ref.firestore, code), { labId: ref.id, createdAt: now });
+  return { id: ref.id, courseId, code, ...fields, archived: false };
 }
 
 export async function updateLab(db: Firestore, actor: Actor, labId: string, input: UpdateLabInput): Promise<Lab> {

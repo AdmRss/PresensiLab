@@ -1,29 +1,48 @@
+import { StyleSheet, Text } from 'react-native';
+
 import { AppBar } from '@/components/AppBar';
 import { ListContainer, ListRow } from '@/components/List';
+import { ReceiptStrip } from '@/components/ReceiptStrip';
 import { Screen } from '@/components/Screen';
 import { Banner, EmptyState, Skeleton } from '@/components/States';
 import { StatusChip } from '@/components/StatusChip';
+import { collectedFines } from '@/features/dashboard/aggregate';
+import { useCoursePaidFinesInPeriod } from '@/features/dashboard/hooks';
+import { PeriodBar, usePeriod } from '@/features/dashboard/PeriodBar';
 import { formatRupiah } from '@/features/labs/format';
-import { useCoursePaidFines } from '@/features/payments/hooks';
+import { useCourseName } from '@/features/labs/hooks';
 import { useScope } from '@/features/scope/ScopeProvider';
 import { formatDate, formatTime } from '@/lib/time';
+import { colors, typography } from '@/theme/tokens';
 
-// FIN-002 Aslab Keuangan: paid fines of the active course, newest first, with the name and NIM
-// snapshots stored on each fine (no join). Totals and filters come in slice 10.
+// FIN-002 / DASH-002 Aslab Keuangan: fines paid in the chosen period (by paidAt, WIB), each
+// counted once, with the name and NIM snapshots stored on the fine (no join).
 export default function AslabKeuanganScreen() {
   const { activeCourseId } = useScope();
-  const fines = useCoursePaidFines(activeCourseId);
+  const courseName = useCourseName(activeCourseId);
+  const period = usePeriod('month');
+  const fines = useCoursePaidFinesInPeriod(activeCourseId, period.period);
+  const money = collectedFines(fines.data, period.period);
 
   return (
-    <Screen header={<AppBar title="Keuangan" subtitle={activeCourseId ? `DENDA LUNAS · ${activeCourseId}` : 'DENDA LUNAS'} />}>
-      {fines.loading ? <Skeleton rows={4} /> : null}
+    <Screen header={<AppBar title="Keuangan" subtitle={courseName ? `DENDA LUNAS · ${courseName}` : 'DENDA LUNAS'} />}>
+      <PeriodBar state={period} />
       {fines.error ? <Banner variant="error" text="Data keuangan tidak bisa dimuat. Periksa koneksi." /> : null}
-      {!fines.loading && !fines.error && fines.data.length === 0 ? (
-        <EmptyState title="Belum ada denda lunas" text="Denda yang dibayar melalui Duitku akan muncul di sini." />
+      {fines.loading ? (
+        <Skeleton rows={4} />
+      ) : (
+        <ReceiptStrip accessibilityLabel={`Total denda terkumpul ${formatRupiah(money.total)}`}>
+          <Text style={[typography.labelMd, styles.ink]}>TOTAL TERKUMPUL</Text>
+          <Text style={[typography.monoLg, styles.ink]}>{formatRupiah(money.total)}</Text>
+          <Text style={[typography.monoSm, styles.ink]}>{`${money.count} tagihan lunas`}</Text>
+        </ReceiptStrip>
+      )}
+      {!fines.loading && !fines.error && money.count === 0 ? (
+        <EmptyState title="Belum ada denda lunas" text="Tidak ada denda yang dibayar di periode ini." />
       ) : null}
-      {fines.data.length > 0 ? (
+      {money.count > 0 ? (
         <ListContainer>
-          {fines.data.map((f) => (
+          {money.list.map((f) => (
             <ListRow
               key={f.id}
               title={f.name || 'Praktikan'}
@@ -43,3 +62,7 @@ export default function AslabKeuanganScreen() {
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  ink: { color: colors.ink },
+});

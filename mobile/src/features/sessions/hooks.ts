@@ -46,7 +46,7 @@ export function toSession(snap: DocumentSnapshot<DocumentData>): Session {
   };
 }
 
-const toAttendance = (snap: DocumentSnapshot<DocumentData>): AttendanceRecord => {
+export const toAttendance = (snap: DocumentSnapshot<DocumentData>): AttendanceRecord => {
   const d = snap.data() ?? {};
   return {
     id: snap.id,

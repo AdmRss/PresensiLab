@@ -101,6 +101,17 @@ service cloud.firestore {
       allow read: if signedIn() && resource.data.uid == request.auth.uid;
     }
 
+    // IMP-002: staged CSV imports, read by the Aslab of that course (review list). Rows copy the
+    // job's courseId because a list query cannot be checked against the parent document.
+    // Queries: jobs "courseId == C"; rows "courseId == C" on one job's subcollection.
+    match /import_jobs/{jobId} {
+      allow read: if managesCourse(resource.data.courseId);
+
+      match /rows/{rowId} {
+        allow read: if managesCourse(resource.data.courseId);
+      }
+    }
+
     // nim_index, lab_code_index, audit_logs, device_tokens and everything else: no client access.
   }
 }

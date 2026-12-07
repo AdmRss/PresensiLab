@@ -12,6 +12,7 @@ import { requireAuth } from './middleware/auth';
 import { errorHandler, notFound } from './middleware/errors';
 import { attendanceRoutes } from './modules/attendance/routes';
 import { deviceRoutes } from './modules/devices/routes';
+import { importRoutes } from './modules/imports/routes';
 import { labRoutes } from './modules/labs/routes';
 import { leaveRoutes } from './modules/leave/routes';
 import { membershipRoutes } from './modules/memberships/routes';
@@ -72,6 +73,9 @@ export function createApp(overrides: Partial<AppDeps> = {}) {
 
   // Every /api/v1 command requires a verified Firebase ID token (docs/API_CONTRACTS.md).
   const api = express.Router();
+  // CSV imports carry up to 500 parsed rows; every other command stays at 100 kB. The first
+  // parser that runs marks the body as parsed, so the global one skips /imports bodies.
+  api.use('/imports', express.json({ limit: '512kb' }));
   api.use(express.json({ limit: '100kb' }));
   api.use(requireAuth(deps.auth));
   api.use(profileRoutes(deps));
@@ -82,6 +86,7 @@ export function createApp(overrides: Partial<AppDeps> = {}) {
   api.use(leaveRoutes(deps));
   api.use(paymentRoutes(deps));
   api.use(deviceRoutes(deps));
+  api.use(importRoutes(deps));
   app.use('/api/v1', api);
 
   app.use(notFound);

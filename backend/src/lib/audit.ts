@@ -8,7 +8,8 @@ export type AuditAction =
   | 'lab.archive'
   | 'session.archive'
   | 'session.reopen'
-  | 'leave.decide';
+  | 'leave.decide'
+  | 'import.commit';
 
 export type AuditEntry = {
   actorUid: string;

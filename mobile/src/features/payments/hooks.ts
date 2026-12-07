@@ -2,13 +2,12 @@ import { collection, doc, onSnapshot, query, where, type DocumentData, type Docu
 
 import { getFirebase } from '@/lib/firebase';
 import { useLive, type Live } from '@/lib/useLive';
-import { toDate, toFine } from '@/features/sessions/hooks';
-import type { Fine } from '@/features/sessions/types';
+import { toDate } from '@/features/sessions/hooks';
 
 import type { Payment } from './types';
 
-// Payment listeners matching firestore.rules: attempts are read by their owner only; paid
-// fines of a course by its Aslab (managesCourse).
+// Payment listeners matching firestore.rules: attempts are read by their owner only. The
+// Aslab's paid fines (Keuangan) live in features/dashboard/hooks.ts, bounded by period.
 
 const db = () => getFirebase().db;
 
@@ -28,7 +27,6 @@ const toPayment = (snap: DocumentSnapshot<DocumentData>): Payment => {
 };
 
 const NO_PAYMENTS: Payment[] = [];
-const NO_FINES: Fine[] = [];
 
 // The fine's active attempt (owner read by ID).
 export function usePayment(orderId: string | null): Live<Payment | null> {
@@ -46,22 +44,6 @@ export function useMyPayments(uid: string | undefined): Live<Payment[]> {
     onSnapshot(
       query(collection(db(), 'payments'), where('uid', '==', uid)),
       (snap) => next(snap.docs.map(toPayment)),
-      fail,
-    ),
-  );
-}
-
-// Aslab Keuangan: paid fines of the active course, newest payment first.
-export function useCoursePaidFines(courseId: string | null): Live<Fine[]> {
-  return useLive(courseId ? `paid-fines:${courseId}` : null, NO_FINES, (next, fail) =>
-    onSnapshot(
-      query(collection(db(), 'fines'), where('courseId', '==', courseId), where('status', '==', 'paid')),
-      (snap) =>
-        next(
-          snap.docs
-            .map(toFine)
-            .sort((a, b) => (b.paidAt?.getTime() ?? 0) - (a.paidAt?.getTime() ?? 0)),
-        ),
       fail,
     ),
   );
