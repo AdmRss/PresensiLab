@@ -16,6 +16,7 @@ import {
   type ReactNode,
 } from 'react';
 
+import { unregisterDevice } from '@/features/push/registration';
 import { apiCommand, type CommandOptions } from '@/lib/api';
 import { getFirebase } from '@/lib/firebase';
 
@@ -116,7 +117,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [auth],
   );
 
-  const signOut = useCallback(() => firebaseSignOut(auth), [auth]);
+  // NOT-003-AC02: detach this device's push token while the ID token is still valid (bounded,
+  // never blocks), then sign out.
+  const signOut = useCallback(async () => {
+    await unregisterDevice();
+    await firebaseSignOut(auth);
+  }, [auth]);
 
   const status: AuthStatus = useMemo(() => {
     if (user === undefined) return 'loading';

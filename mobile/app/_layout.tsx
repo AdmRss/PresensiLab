@@ -12,6 +12,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 
 import { AuthProvider, useAuth } from '@/features/auth/AuthProvider';
+import { PushManager } from '@/features/push/PushManager';
 import { ScopeProvider, useScope } from '@/features/scope/ScopeProvider';
 import { colors } from '@/theme/tokens';
 
@@ -39,6 +40,7 @@ export default function RootLayout() {
       <ScopeProvider>
         <StatusBar style="dark" />
         <RootStack />
+        <PushManager />
       </ScopeProvider>
     </AuthProvider>
   );

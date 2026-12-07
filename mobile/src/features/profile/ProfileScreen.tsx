@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { StyleSheet, Text, View } from 'react-native';
+import { Linking, StyleSheet, Text, View } from 'react-native';
 
 import { AppBar } from '@/components/AppBar';
 import { Button } from '@/components/Button';
@@ -7,6 +7,7 @@ import { FormSection } from '@/components/FormSection';
 import { Screen } from '@/components/Screen';
 import { Chip } from '@/components/States';
 import { useAuth } from '@/features/auth/AuthProvider';
+import { usePushPermission } from '@/features/push/usePushPermission';
 import { useScope, type Role } from '@/features/scope/ScopeProvider';
 import { border, colors, radius, spacing, typography } from '@/theme/tokens';
 
@@ -26,6 +27,7 @@ export function ProfileScreen() {
   const { profile, signOut } = useAuth();
   const { roles, activeRole, setActiveRole, managedCourseIds, activeCourseId, setActiveCourseId } =
     useScope();
+  const notifications = usePushPermission();
 
   const switchRole = (role: Role) => {
     if (role === activeRole) return;
@@ -71,6 +73,19 @@ export function ProfileScreen() {
               />
             ))}
           </View>
+        </FormSection>
+      ) : null}
+
+      {notifications === 'denied' || notifications === 'blocked' ? (
+        <FormSection title="Notifikasi">
+          <Text style={[typography.bodyMd, styles.secondary]}>
+            Notifikasi nonaktif. Status presensi, izin dan tagihan tetap terlihat di aplikasi.
+          </Text>
+          <Button
+            variant="secondary"
+            label="Buka Pengaturan"
+            onPress={() => void Linking.openSettings()}
+          />
         </FormSection>
       ) : null}
 
