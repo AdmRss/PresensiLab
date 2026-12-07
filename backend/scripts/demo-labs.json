@@ -1,27 +1,24 @@
 [
   {
-    "_todo": "TODO (owner): DEMO LAB. Fill in the real code, name, location label and coordinates. gracePeriodMin 1 is deliberate: the demo shows a late check-in one minute after the start (docs/DEMO_SCRIPT.md). Remove the TODO text when done.",
-    "code": "TODO-LAB-1",
-    "name": "TODO Nama lab demo",
-    "locationLabel": "TODO Gedung dan lantai",
-    "latitude": -7.0489,
-    "longitude": 110.4381,
+    "code": "LAB-IF-D",
+    "name": "Lab Informatika D",
+    "locationLabel": "Gedung E Lantai 2, FSM UNDIP",
+    "latitude": -7.0480013,
+    "longitude": 110.4410163,
     "gracePeriodMin": 1
   },
   {
-    "_todo": "TODO (owner): fill in the second lab. gracePeriodMin may be omitted (default 10).",
-    "code": "TODO-LAB-2",
-    "name": "TODO Nama lab kedua",
-    "locationLabel": "TODO Gedung dan lantai",
-    "latitude": -7.0491,
-    "longitude": 110.4385
+    "code": "LAB-IF-B",
+    "name": "Lab Informatika B",
+    "locationLabel": "Gedung E Lantai 2, FSM UNDIP",
+    "latitude": -7.0482844,
+    "longitude": 110.4408199
   },
   {
-    "_todo": "TODO (owner): fill in the third lab. gracePeriodMin may be omitted (default 10).",
-    "code": "TODO-LAB-3",
-    "name": "TODO Nama lab ketiga",
-    "locationLabel": "TODO Gedung dan lantai",
-    "latitude": -7.0494,
-    "longitude": 110.4379
+    "code": "LAB-IF-C",
+    "name": "Lab Informatika C",
+    "locationLabel": "Gedung E Lantai 2, FSM UNDIP",
+    "latitude": -7.0482844,
+    "longitude": 110.4408199
   }
 ]
